@@ -22,7 +22,7 @@ Evidence is classified as **observed in supplied files**, **simulated**, **propo
 | Folder / file | Purpose |
 |---|---|
 | `01_raw_data/` | Original simulated Excel source workbooks |
-| `02_processed_data/` | Cleaned CSV datasets and audit extracts |
+| `02_processed_data/` | Cleaned CSV datasets, audit extracts, and a synthetic referral QA fixture |
 | `03_analysis_and_models/profiling/` | Profiling, cleaning, audit, and deliverable-generation scripts |
 | `03_analysis_and_models/sql/` | PostgreSQL DDL, analytical SQL, and ingestion script |
 | `04_deliverables/` | The 21 documented project deliverables |
@@ -133,3 +133,8 @@ The daily activity exceptions span **2026-04-16 through 2026-09-15**. Across tho
 
 ---
 **Integrity policy:** `SIMULATED DATA — CREATED FOR ANALYTICAL TESTING`
+
+
+## Synthetic referral QA fixture
+
+A separate 250-row synthetic referral relationship fixture is now included at `02_processed_data/referrals.csv` for file-fallback dashboard QA; its matching PostgreSQL seed is provided at `03_analysis_and_models/sql/07_seed_synthetic_referral_test_data.sql`. These are fabricated QA records only. The PostgreSQL table remains unchanged until the seed is deliberately run in a designated test database.
