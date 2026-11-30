@@ -565,6 +565,8 @@ def load_dashboard_data():
         "sessions": {"device": "device_type"},
         "feature_events": {"device": "device_type", "action_type": "event_name"},
         "daily_activity": {"daily_xp_earned": "xp_earned"},
+        "wallet_ledger": {"transaction_datetime": "created_at"},
+        "withdrawals": {"amount": "fiat_amount"},
         "tasks": {
             "category": "task_category",
             "task_status": "status",
@@ -681,7 +683,7 @@ def load_dashboard_data():
             "user_id": "",
             "transaction_type": "Unknown",
             "amount": 0,
-            "transaction_datetime": pd.NaT,
+            "created_at": pd.NaT,
             "debit": 0,
             "credit": 0
         }
@@ -696,7 +698,7 @@ def load_dashboard_data():
         {
             "withdrawal_id": "",
             "user_id": "",
-            "amount": 0,
+            "fiat_amount": 0,
             "status": "Unknown",
             "requested_at": pd.NaT,
             "processed_at": pd.NaT
@@ -779,7 +781,7 @@ def load_dashboard_data():
         "sessions": ["session_start", "session_end"],
         "feature_events": ["event_datetime"],
         "daily_activity": ["activity_date"],
-        "wallet_ledger": ["transaction_datetime"],
+        "wallet_ledger": ["created_at"],
         "withdrawals": ["requested_at", "processed_at"],
         "referrals": ["created_at"],
         "tasks": ["created_at", "completed_at", "started_datetime", "completed_datetime"],
@@ -815,7 +817,7 @@ def load_dashboard_data():
             "debit",
             "credit"
         ],
-        "withdrawals": ["amount"],
+        "withdrawals": ["fiat_amount"],
         "tasks": ["xp_earned", "reward_points_allocated"],
         "feature_events": ["xp_earned"]
     }
@@ -1344,6 +1346,7 @@ else:
 
 
 # Filter activity datasets.
+
 filtered_daily = filter_by_date(
     daily_df,
     "activity_date",
@@ -1372,7 +1375,6 @@ filtered_tasks = filter_by_date(
     end_date
 )
 
-# FIX: Use the actual PostgreSQL timestamp column
 filtered_wallet_ledger = filter_by_date(
     wallet_ledger_df,
     "created_at",
@@ -1393,7 +1395,6 @@ filtered_referrals = filter_by_date(
     start_date,
     end_date
 )
-
 
 # Shared aliases used by the Data Quality and Audit section.
 filtered_daily_activity = filtered_daily.copy()
@@ -1427,7 +1428,9 @@ filtered_tasks = filter_by_device(
 )
 
 
+# ------------------------------------------------------------
 # Search feature and event names
+# ------------------------------------------------------------
 
 if search_query.strip():
 
@@ -1463,7 +1466,6 @@ if search_query.strip():
 else:
 
     filtered_features = features_df.copy()
-    
 
 # ============================================================
 # 15. TASK ACTIVITY VALIDATION
@@ -3573,6 +3575,8 @@ elif section == "Wallet & Withdrawal":
             st.info(
                 "Withdrawal amount data is unavailable."
             )
+
+
     # --------------------------------------------------------
     # 22.4 WITHDRAWAL PERFORMANCE
     # --------------------------------------------------------
@@ -3582,7 +3586,6 @@ elif section == "Wallet & Withdrawal":
     card_header(
         "Withdrawal Performance Indicators"
     )
-
 
     withdrawal_status_normalized = (
         filtered_withdrawals["status"]
@@ -3594,35 +3597,32 @@ elif section == "Wallet & Withdrawal":
         else pd.Series(dtype=str)
     )
 
-   settled_count = int(
-       withdrawal_status_normalized.isin(
-           ["settled", "completed", "success", "successful"]
-       ).sum()
-   )
-
-   rejected_count = int(
-       withdrawal_status_normalized.isin(
-           ["rejected", "failed", "declined"]
-       ).sum()
-   )
-   processing_count = int(
-       withdrawal_status_normalized.isin(
-           ["processing", "pending", "requested"]
-       ).sum()
-   )
-
-   settled_amount = (
-       safe_sum(
-           filtered_withdrawals[
-           withdrawal_status_normalized.isin(
-               ["settled", "completed", "success", "successful"]
-            )
-           ],
-           "fiat_amount"
-       )
-       if not filtered_withdrawals.empty
-       else 0
+    settled_count = int(
+        withdrawal_status_normalized.isin(
+            ["settled", "completed", "success", "successful"]
+        ).sum()
     )
+
+    rejected_count = int(
+        withdrawal_status_normalized.isin(
+            ["rejected", "failed", "declined"]
+        ).sum()
+    )
+
+    processing_count = int(
+        withdrawal_status_normalized.isin(
+            ["processing", "pending", "requested"]
+        ).sum()
+    )
+
+    settled_amount = safe_sum(
+        filtered_withdrawals[
+            withdrawal_status_normalized.isin(
+                ["settled", "completed", "success", "successful"]
+            )
+        ],
+        "fiat_amount"
+    ) if not filtered_withdrawals.empty else 0
 
     withdrawal_success_rate = safe_percent(
         settled_count,
@@ -3632,23 +3632,28 @@ elif section == "Wallet & Withdrawal":
     withdrawal_col1, withdrawal_col2, withdrawal_col3, withdrawal_col4 = st.columns(4)
 
     with withdrawal_col1:
+
         st.metric(
             "Settled Withdrawals",
             f"{settled_count:,}"
         )
 
     with withdrawal_col2:
+
         st.metric(
             "Rejected Withdrawals",
             f"{rejected_count:,}"
         )
 
     with withdrawal_col3:
+
         st.metric(
-           "Processing / Pending",
-           f"{processing_count:,}" 
+            "Processing / Pending",
+            f"{processing_count:,}"
         )
+
     with withdrawal_col4:
+
         st.metric(
             "Settled Amount",
             f"₹{settled_amount:,.2f}"
@@ -3658,6 +3663,7 @@ elif section == "Wallet & Withdrawal":
         f"Settled withdrawal rate: {withdrawal_success_rate:.2f}% "
         "of withdrawal records in the selected date range."
     )
+
 
     # --------------------------------------------------------
     # 22.5 WALLET DAILY INTERACTIONS
@@ -3673,19 +3679,19 @@ elif section == "Wallet & Withdrawal":
 
         ledger_daily = filtered_wallet_ledger.copy()
 
-        ledger_daily["transaction_datetime"] = pd.to_datetime(
-            ledger_daily["transaction_datetime"],
+        ledger_daily["created_at"] = pd.to_datetime(
+            ledger_daily["created_at"],
             errors="coerce"
         )
 
         ledger_daily = ledger_daily.dropna(
-            subset=["transaction_datetime"]
+            subset=["created_at"]
         )
 
         if not ledger_daily.empty:
 
             ledger_daily["Date"] = (
-                ledger_daily["transaction_datetime"].dt.date
+                ledger_daily["created_at"].dt.date
             )
 
             ledger_summary = (
@@ -3941,7 +3947,7 @@ elif section == "Wallet & Withdrawal":
         display_columns = [
             "withdrawal_id",
             "user_id",
-            "amount",
+            "fiat_amount",
             "status",
             "requested_at",
             "processed_at"
