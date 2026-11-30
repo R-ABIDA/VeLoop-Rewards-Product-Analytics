@@ -741,6 +741,30 @@ def load_dashboard_data():
         }
     )
 
+    # Keep the dashboard status alias synchronized with PostgreSQL's
+    # canonical referrals.status column. Older processed files may contain
+    # a pre-existing referral_status column filled with "Unknown".
+    if "status" in data["referrals"].columns:
+        source_status = (
+            data["referrals"]["status"]
+            .astype("string")
+            .str.strip()
+        )
+        alias_status = (
+            data["referrals"]["referral_status"]
+            .astype("string")
+            .str.strip()
+        )
+        invalid_alias = (
+            alias_status.isna()
+            | alias_status.str.lower().isin(
+                ["", "unknown", "none", "nan", "null"]
+            )
+        )
+        data["referrals"].loc[invalid_alias, "referral_status"] = (
+            source_status.loc[invalid_alias]
+        )
+
     # --------------------------------------------------------
     # 8.12 Standardize task activity
     # --------------------------------------------------------
