@@ -4179,55 +4179,62 @@ elif section == "Referral & Virality":
 
     with chart_col1:
 
-        card_header(
-            "Acquisition Channel Distribution"
-        )
+        card_header("Acquisition Channel Distribution")
 
-        if not filtered_users.empty:
+        if not filtered_users.empty and "acquisition_source" in filtered_users.columns:
 
             channel_summary = (
                 filtered_users["acquisition_source"]
                 .fillna("Unknown")
                 .astype(str)
+                .str.strip()
+                .replace("", "Unknown")
                 .value_counts()
-                .reset_index()
+                .rename_axis("Channel")
+                .reset_index(name="Users")
             )
-
-            channel_summary.columns = [
-                "Channel",
-                "Users"
-            ]
+            channel_summary["Share"] = (
+                channel_summary["Users"] / channel_summary["Users"].sum() * 100
+            ).round(1)
 
             fig = px.pie(
                 channel_summary,
                 names="Channel",
                 values="Users",
-                hole=0.60,
+                hole=0.58,
+                custom_data=["Share"],
                 color_discrete_sequence=[
-                    COLORS["primary"],
-                    COLORS["cyan"],
-                    COLORS["purple"],
-                    COLORS["green"],
-                    COLORS["yellow"],
-                    COLORS["pink"]
+                    COLORS["primary"], COLORS["cyan"], COLORS["purple"],
+                    COLORS["green"], COLORS["yellow"], COLORS["pink"]
                 ]
             )
-
             fig.update_traces(
                 textposition="inside",
-                textinfo="percent+label"
+                texttemplate="%{label}<br>%{value:,} users<br>%{customdata[0]:.1f}%",
+                hovertemplate="<b>%{label}</b><br>Users: %{value:,}<br>Share: %{customdata[0]:.1f}%<extra></extra>"
             )
+            fig.update_layout(showlegend=True)
 
             st.plotly_chart(
-                style_fig(fig, 360),
+                style_fig(fig, 390),
                 use_container_width=True
+            )
+            st.caption(
+                f"Source coverage: {int(channel_summary['Users'].sum()):,} users. "
+                "Shares use the complete filtered user cohort."
+            )
+            st.dataframe(
+                channel_summary,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Users": st.column_config.NumberColumn(format="%d"),
+                    "Share": st.column_config.NumberColumn(format="%.1f%%")
+                }
             )
 
         else:
-
-            st.info(
-                "Acquisition channel information is unavailable."
-            )
+            st.info("Acquisition-source data is unavailable for the selected cohort.")
 
 
     # --------------------------------------------------------
@@ -4236,54 +4243,69 @@ elif section == "Referral & Virality":
 
     with chart_col2:
 
-        card_header(
-            "Referral Event Breakdown"
-        )
+        card_header("Referral Event Breakdown")
 
-        if not referral_event_data.empty:
+        if not referral_event_data.empty and "event_name" in referral_event_data.columns:
 
             referral_event_summary = (
                 referral_event_data["event_name"]
+                .fillna("Unknown")
+                .astype(str)
+                .str.strip()
+                .replace("", "Unknown")
                 .value_counts()
-                .reset_index()
+                .rename_axis("Referral Event")
+                .reset_index(name="Event Count")
             )
-
-            referral_event_summary.columns = [
-                "Referral Event",
-                "Event Count"
-            ]
+            referral_event_summary["Unique Users"] = referral_event_summary[
+                "Referral Event"
+            ].map(
+                referral_event_data.assign(
+                    event_name=referral_event_data["event_name"]
+                    .fillna("Unknown").astype(str).str.strip().replace("", "Unknown")
+                ).groupby("event_name")["user_id"].nunique()
+                if "user_id" in referral_event_data.columns else {}
+            ).fillna(0).astype(int)
+            referral_event_summary["Event Share"] = (
+                referral_event_summary["Event Count"]
+                / referral_event_summary["Event Count"].sum() * 100
+            ).round(1)
 
             fig = px.bar(
                 referral_event_summary,
                 x="Referral Event",
                 y="Event Count",
                 color="Referral Event",
+                text="Event Count",
                 color_discrete_sequence=[
-                    COLORS["primary"],
-                    COLORS["cyan"],
-                    COLORS["purple"]
+                    COLORS["primary"], COLORS["cyan"], COLORS["purple"]
                 ],
-                text="Event Count"
+                hover_data=["Unique Users", "Event Share"]
             )
-
-            fig.update_traces(
-                textposition="outside"
-            )
-
-            fig.update_layout(
-                showlegend=False
-            )
+            fig.update_traces(textposition="outside", cliponaxis=False)
+            fig.update_layout(showlegend=False, yaxis_title="Events")
 
             st.plotly_chart(
-                style_fig(fig, 360),
+                style_fig(fig, 390),
                 use_container_width=True
+            )
+            st.caption(
+                f"Event reconciliation: {int(referral_event_summary['Event Count'].sum()):,} "
+                "events across the listed referral event types."
+            )
+            st.dataframe(
+                referral_event_summary,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Event Count": st.column_config.NumberColumn(format="%d"),
+                    "Unique Users": st.column_config.NumberColumn(format="%d"),
+                    "Event Share": st.column_config.NumberColumn(format="%.1f%%")
+                }
             )
 
         else:
-
-            st.info(
-                "No referral-related event records are available."
-            )
+            st.info("No referral-related event records are available for the selected cohort.")
 
 
     st.markdown("---")
@@ -4293,92 +4315,82 @@ elif section == "Referral & Virality":
     # 23.6 DAILY REFERRAL ENGAGEMENT TREND
     # --------------------------------------------------------
 
-    card_header(
-        "Daily Referral Engagement Trend"
-    )
+    card_header("Daily Referral Engagement Trend")
 
-    if not referral_event_data.empty:
+    if not referral_event_data.empty and {
+        "event_datetime", "event_name", "user_id"
+    }.issubset(referral_event_data.columns):
 
         referral_trend = referral_event_data.copy()
-
+        # Normalize timestamps to UTC so mixed timezone values cannot break grouping.
         referral_trend["event_datetime"] = pd.to_datetime(
             referral_trend["event_datetime"],
-            errors="coerce"
+            errors="coerce",
+            utc=True
         )
-
-        referral_trend = referral_trend.dropna(
-            subset=["event_datetime"]
-        )
+        invalid_referral_timestamps = int(referral_trend["event_datetime"].isna().sum())
+        referral_trend = referral_trend.dropna(subset=["event_datetime"])
 
         if not referral_trend.empty:
 
-            referral_trend["Date"] = (
-                referral_trend["event_datetime"].dt.date
-            )
-
+            referral_trend["Date"] = referral_trend["event_datetime"].dt.strftime("%Y-%m-%d")
             referral_daily_summary = (
-                referral_trend
-                .groupby("Date")
+                referral_trend.groupby("Date", as_index=False)
                 .agg(
                     Referral_Events=("event_name", "count"),
                     Unique_Users=("user_id", "nunique")
                 )
-                .reset_index()
+                .sort_values("Date")
             )
 
             fig = go.Figure()
-
-            fig.add_trace(
-                go.Scatter(
-                    x=referral_daily_summary["Date"],
-                    y=referral_daily_summary["Referral_Events"],
-                    mode="lines+markers",
-                    name="Referral Events",
-                    line=dict(
-                        color=COLORS["cyan"],
-                        width=3
-                    )
-                )
-            )
-
-            fig.add_trace(
-                go.Scatter(
-                    x=referral_daily_summary["Date"],
-                    y=referral_daily_summary["Unique_Users"],
-                    mode="lines+markers",
-                    name="Unique Users",
-                    line=dict(
-                        color=COLORS["purple"],
-                        width=2
-                    )
-                )
-            )
-
+            fig.add_trace(go.Scatter(
+                x=referral_daily_summary["Date"],
+                y=referral_daily_summary["Referral_Events"],
+                mode="lines+markers",
+                name="Referral Events",
+                line=dict(color=COLORS["cyan"], width=3),
+                hovertemplate="%{x}<br>Referral events: %{y:,}<extra></extra>"
+            ))
+            fig.add_trace(go.Scatter(
+                x=referral_daily_summary["Date"],
+                y=referral_daily_summary["Unique_Users"],
+                mode="lines+markers",
+                name="Unique Users",
+                line=dict(color=COLORS["purple"], width=2),
+                hovertemplate="%{x}<br>Unique users: %{y:,}<extra></extra>"
+            ))
             fig.update_layout(
-                xaxis_title="Date",
+                xaxis_title="Event date (UTC)",
                 yaxis_title="Count",
-                legend=dict(
-                    orientation="h",
-                    y=1.12
-                )
+                hovermode="x unified",
+                legend=dict(orientation="h", y=1.12)
             )
 
             st.plotly_chart(
-                style_fig(fig, 380),
+                style_fig(fig, 400),
                 use_container_width=True
+            )
+            st.caption(
+                f"Daily totals reconcile to {len(referral_trend):,} timestamped events. "
+                f"{invalid_referral_timestamps:,} events with invalid/missing timestamps "
+                "are excluded from this trend only."
+            )
+            st.dataframe(
+                referral_daily_summary.rename(columns={
+                    "Date": "Event Date (UTC)",
+                    "Referral_Events": "Referral Events",
+                    "Unique_Users": "Unique Users"
+                }),
+                use_container_width=True,
+                hide_index=True
             )
 
         else:
-
-            st.info(
-                "Referral event timestamps are unavailable."
-            )
+            st.info("Referral events exist, but no valid event timestamps are available.")
 
     else:
-
-        st.info(
-            "Referral trend information is unavailable."
-        )
+        st.info("Daily referral trend requires event_datetime, event_name, and user_id fields.")
 
 
     # --------------------------------------------------------
