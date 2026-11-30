@@ -1465,7 +1465,6 @@ else:
 
     filtered_features = features_df.copy()
 
-
 # ============================================================
 # 15. TASK ACTIVITY VALIDATION
 # ============================================================
@@ -1473,24 +1472,19 @@ else:
 filtered_daily["tasks_started"] = pd.to_numeric(
     filtered_daily["tasks_started"],
     errors="coerce"
-).fillna(0)
+)
 
 filtered_daily["tasks_completed"] = pd.to_numeric(
     filtered_daily["tasks_completed"],
     errors="coerce"
-).fillna(0)
-
-
-# Invalid daily activity records:
-# Completed tasks greater than started tasks,
-# or negative task counts.
+)
 
 invalid_task_mask = (
-    (filtered_daily["tasks_completed"] < 0)
-    |
-    (filtered_daily["tasks_started"] < 0)
-    |
-    (
+    filtered_daily["tasks_started"].isna()
+    | filtered_daily["tasks_completed"].isna()
+    | (filtered_daily["tasks_started"] < 0)
+    | (filtered_daily["tasks_completed"] < 0)
+    | (
         filtered_daily["tasks_completed"]
         > filtered_daily["tasks_started"]
     )
@@ -1503,7 +1497,6 @@ invalid_task_records = filtered_daily[
 valid_daily = filtered_daily[
     ~invalid_task_mask
 ].copy()
-
 
 total_tasks_started = safe_sum(
     valid_daily,
@@ -1519,7 +1512,6 @@ overall_task_completion_rate = safe_percent(
     total_tasks_completed,
     total_tasks_started
 )
-
 
 # ============================================================
 # 16. USER COHORT AND ACTIVITY METRICS
