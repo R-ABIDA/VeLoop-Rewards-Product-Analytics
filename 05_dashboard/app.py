@@ -5197,6 +5197,36 @@ elif section == "Data Quality & Audit":
 
         excel_buffer = io.BytesIO()
 
+        def make_excel_timezone_safe(dataframe):
+            """
+            Return an export-only copy with timezone-aware datetimes made
+            timezone-naive. Source DataFrames and PostgreSQL values stay intact.
+            """
+            safe_df = dataframe.copy()
+
+            for column in safe_df.columns:
+                series = safe_df[column]
+
+                # Native pandas timezone-aware datetime columns.
+                if isinstance(series.dtype, pd.DatetimeTZDtype):
+                    safe_df[column] = series.dt.tz_localize(None)
+                    continue
+
+                # Also handle timezone-aware Timestamp/datetime objects stored
+                # in object columns.
+                if series.dtype == "object":
+                    def remove_timezone(value):
+                        if isinstance(value, (pd.Timestamp,)):
+                            if value.tzinfo is not None:
+                                return value.tz_localize(None)
+                        elif hasattr(value, "tzinfo") and value.tzinfo is not None:
+                            return value.replace(tzinfo=None)
+                        return value
+
+                    safe_df[column] = series.map(remove_timezone)
+
+            return safe_df
+
         try:
 
             with pd.ExcelWriter(
@@ -5204,13 +5234,13 @@ elif section == "Data Quality & Audit":
                 engine="openpyxl"
             ) as writer:
 
-                report_summary.to_excel(
+                make_excel_timezone_safe(report_summary).to_excel(
                     writer,
                     sheet_name="Executive Summary",
                     index=False
                 )
 
-                audit_df.to_excel(
+                make_excel_timezone_safe(audit_df).to_excel(
                     writer,
                     sheet_name="Data Quality Audit",
                     index=False
@@ -5229,7 +5259,9 @@ elif section == "Data Quality & Audit":
 
                     if dataset is not None:
 
-                        dataset.head(100000).to_excel(
+                        make_excel_timezone_safe(
+                            dataset.head(100000)
+                        ).to_excel(
                             writer,
                             sheet_name=sheet_name[:31],
                             index=False
