@@ -565,6 +565,8 @@ def load_dashboard_data():
         "sessions": {"device": "device_type"},
         "feature_events": {"device": "device_type", "action_type": "event_name"},
         "daily_activity": {"daily_xp_earned": "xp_earned"},
+        "wallet_ledger": {"transaction_datetime": "created_at"},
+        "withdrawals": {"amount": "fiat_amount"},
         "tasks": {
             "category": "task_category",
             "task_status": "status",
@@ -681,7 +683,7 @@ def load_dashboard_data():
             "user_id": "",
             "transaction_type": "Unknown",
             "amount": 0,
-            "transaction_datetime": pd.NaT,
+            "created_at": pd.NaT,
             "debit": 0,
             "credit": 0
         }
@@ -696,7 +698,7 @@ def load_dashboard_data():
         {
             "withdrawal_id": "",
             "user_id": "",
-            "amount": 0,
+            "fiat_amount": 0,
             "status": "Unknown",
             "requested_at": pd.NaT,
             "processed_at": pd.NaT
@@ -779,7 +781,7 @@ def load_dashboard_data():
         "sessions": ["session_start", "session_end"],
         "feature_events": ["event_datetime"],
         "daily_activity": ["activity_date"],
-        "wallet_ledger": ["transaction_datetime"],
+        "wallet_ledger": ["created_at"],
         "withdrawals": ["requested_at", "processed_at"],
         "referrals": ["created_at"],
         "tasks": ["created_at", "completed_at", "started_datetime", "completed_datetime"],
@@ -815,7 +817,7 @@ def load_dashboard_data():
             "debit",
             "credit"
         ],
-        "withdrawals": ["amount"],
+        "withdrawals": ["fiat_amount"],
         "tasks": ["xp_earned", "reward_points_allocated"],
         "feature_events": ["xp_earned"]
     }
@@ -1375,7 +1377,7 @@ filtered_tasks = filter_by_date(
 
 filtered_wallet_ledger = filter_by_date(
     wallet_ledger_df,
-    "transaction_datetime",
+    "created_at",
     start_date,
     end_date
 )
@@ -1465,7 +1467,6 @@ else:
 
     filtered_features = features_df.copy()
 
-
 # ============================================================
 # 15. TASK ACTIVITY VALIDATION
 # ============================================================
@@ -1473,24 +1474,19 @@ else:
 filtered_daily["tasks_started"] = pd.to_numeric(
     filtered_daily["tasks_started"],
     errors="coerce"
-).fillna(0)
+)
 
 filtered_daily["tasks_completed"] = pd.to_numeric(
     filtered_daily["tasks_completed"],
     errors="coerce"
-).fillna(0)
-
-
-# Invalid daily activity records:
-# Completed tasks greater than started tasks,
-# or negative task counts.
+)
 
 invalid_task_mask = (
-    (filtered_daily["tasks_completed"] < 0)
-    |
-    (filtered_daily["tasks_started"] < 0)
-    |
-    (
+    filtered_daily["tasks_started"].isna()
+    | filtered_daily["tasks_completed"].isna()
+    | (filtered_daily["tasks_started"] < 0)
+    | (filtered_daily["tasks_completed"] < 0)
+    | (
         filtered_daily["tasks_completed"]
         > filtered_daily["tasks_started"]
     )
@@ -1503,7 +1499,6 @@ invalid_task_records = filtered_daily[
 valid_daily = filtered_daily[
     ~invalid_task_mask
 ].copy()
-
 
 total_tasks_started = safe_sum(
     valid_daily,
@@ -1519,7 +1514,6 @@ overall_task_completion_rate = safe_percent(
     total_tasks_completed,
     total_tasks_started
 )
-
 
 # ============================================================
 # 16. USER COHORT AND ACTIVITY METRICS
@@ -3419,7 +3413,7 @@ elif section == "Wallet & Withdrawal":
 
     total_withdrawal_amount = safe_sum(
         filtered_withdrawals,
-        "amount"
+        "fiat_amount"
     )
 
 
@@ -3538,14 +3532,14 @@ elif section == "Wallet & Withdrawal":
 
             withdrawal_amount_data = filtered_withdrawals.copy()
 
-            withdrawal_amount_data["amount"] = pd.to_numeric(
-                withdrawal_amount_data["amount"],
+            withdrawal_amount_data["fiat_amount"] = pd.to_numeric(
+                withdrawal_amount_data["fiat_amount"],
                 errors="coerce"
             ).fillna(0)
 
             withdrawal_amount_summary = (
                 withdrawal_amount_data
-                .groupby("status", dropna=False)["amount"]
+                .groupby("status", dropna=False)["fiat_amount"]
                 .sum()
                 .reset_index()
             )
@@ -3553,7 +3547,7 @@ elif section == "Wallet & Withdrawal":
             fig = px.bar(
                 withdrawal_amount_summary,
                 x="status",
-                y="amount",
+                y="fiat_amount",
                 color="status",
                 text_auto=".2f",
                 color_discrete_sequence=[
@@ -3627,7 +3621,7 @@ elif section == "Wallet & Withdrawal":
                 ["settled", "completed", "success", "successful"]
             )
         ],
-        "amount"
+        "fiat_amount"
     ) if not filtered_withdrawals.empty else 0
 
     withdrawal_success_rate = safe_percent(
@@ -3685,19 +3679,19 @@ elif section == "Wallet & Withdrawal":
 
         ledger_daily = filtered_wallet_ledger.copy()
 
-        ledger_daily["transaction_datetime"] = pd.to_datetime(
-            ledger_daily["transaction_datetime"],
+        ledger_daily["created_at"] = pd.to_datetime(
+            ledger_daily["created_at"],
             errors="coerce"
         )
 
         ledger_daily = ledger_daily.dropna(
-            subset=["transaction_datetime"]
+            subset=["created_at"]
         )
 
         if not ledger_daily.empty:
 
             ledger_daily["Date"] = (
-                ledger_daily["transaction_datetime"].dt.date
+                ledger_daily["created_at"].dt.date
             )
 
             ledger_summary = (
@@ -3953,7 +3947,7 @@ elif section == "Wallet & Withdrawal":
         display_columns = [
             "withdrawal_id",
             "user_id",
-            "amount",
+            "fiat_amount",
             "status",
             "requested_at",
             "processed_at"
