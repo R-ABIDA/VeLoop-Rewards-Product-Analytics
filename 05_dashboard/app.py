@@ -3411,7 +3411,7 @@ elif section == "Wallet & Withdrawal":
 
     total_withdrawal_amount = safe_sum(
         filtered_withdrawals,
-        "amount"
+        "fiat_amount"
     )
 
 
@@ -3530,14 +3530,14 @@ elif section == "Wallet & Withdrawal":
 
             withdrawal_amount_data = filtered_withdrawals.copy()
 
-            withdrawal_amount_data["amount"] = pd.to_numeric(
-                withdrawal_amount_data["amount"],
+            withdrawal_amount_data["fiat_amount"] = pd.to_numeric(
+                withdrawal_amount_data["fiat_amount"],
                 errors="coerce"
             ).fillna(0)
 
             withdrawal_amount_summary = (
                 withdrawal_amount_data
-                .groupby("status", dropna=False)["amount"]
+                .groupby("status", dropna=False)["fiat_amount"]
                 .sum()
                 .reset_index()
             )
