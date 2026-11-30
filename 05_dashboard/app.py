@@ -3643,21 +3643,21 @@ elif section == "Wallet & Withdrawal":
             f"{rejected_count:,}"
         )
 
-        with withdrawal_col3:
-            st.metric(
+    with withdrawal_col3:
+        st.metric(
            "Processing / Pending",
            f"{processing_count:,}" 
-            )
-        with withdrawal_col4:
-            st.metric(
-                "Settled Amount",
-                f"₹{settled_amount:,.2f}"
-            )
+        )
+    with withdrawal_col4:
+        st.metric(
+            "Settled Amount",
+            f"₹{settled_amount:,.2f}"
+        )
 
-       st.caption(
-           f"Settled withdrawal rate: {withdrawal_success_rate:.2f}% "
-           "of withdrawal records in the selected date range."
-       )
+    st.caption(
+        f"Settled withdrawal rate: {withdrawal_success_rate:.2f}% "
+        "of withdrawal records in the selected date range."
+    )
 
     # --------------------------------------------------------
     # 22.5 WALLET DAILY INTERACTIONS
