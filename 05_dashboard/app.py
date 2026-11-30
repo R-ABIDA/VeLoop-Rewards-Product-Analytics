@@ -4489,7 +4489,7 @@ elif section == "Data Quality & Audit":
         if DATABASE_CONNECTED:
             st.success(
                 "PostgreSQL is connected. The figures below are the results of "
-                "the completed SQL audit on 30 Nov 2026; they are a dated "
+                "the completed SQL audit; they are a recorded "
                 "verification snapshot, not live recalculations."
             )
         else:
