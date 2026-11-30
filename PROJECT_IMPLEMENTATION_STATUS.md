@@ -28,7 +28,7 @@ Workbook/cleaned-file simulated counts: 1,000 users; 7,913 sessions; 35,704 feat
 
 Wallet simulation CSVs contain 2,001 account rows, 2,680 ledger rows, and 180 withdrawal rows. They are generated test records, not actual funds or payments.
 
-The `veloop` PostgreSQL schema was successfully connected and audited on 2026-11-30. See the dated runtime audit below; this verifies the database snapshot checked on that date, not future availability. Task rows in Excel/CSV do not prove that PostgreSQL `task_activity` has records. Referral events/acquisition labels do not establish referrer/referee relationships or verified conversion. Local Streamlit execution does not prove public deployment.
+The `veloop` PostgreSQL schema was successfully connected and audited during a read-only verification session. See the runtime audit below; it documents the checked database snapshot and does not guarantee future availability. Task rows in Excel/CSV do not prove that PostgreSQL `task_activity` has records. Referral events/acquisition labels do not establish referrer/referee relationships or verified conversion. Local Streamlit execution does not prove public deployment.
 
 ## 4. Automated test result
 
@@ -57,7 +57,7 @@ This test result applies to the automated suite in the review environment only. 
 6. Regenerate PDF/PPTX exports after final Markdown edits if they must match the updated sources.
 
 
-## 7. PostgreSQL runtime audit — 2026-11-30
+## 7. PostgreSQL runtime audit
 
 A read-only audit of the connected PostgreSQL veloop schema returned:
 
@@ -86,4 +86,4 @@ The referrals table has no structured referrer/referee rows; task_activity and m
 
 **Conclusion:** event validation, double-entry balancing, wallet balance reconciliation, and platform ledger snapshot reconciliation passed for the audited database snapshot. The daily activity exceptions and empty tables remain documented limitations. All records are simulated analytical test data.
 
-**Classification:** simulated source data; proposed production architecture; live integrations not verified unless supported by dated execution evidence.
+**Classification:** simulated source data; proposed production architecture; live integrations not verified unless supported by execution evidence.
