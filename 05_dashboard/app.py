@@ -565,6 +565,7 @@ def load_dashboard_data():
         "sessions": {"device": "device_type"},
         "feature_events": {"device": "device_type", "action_type": "event_name"},
         "daily_activity": {"daily_xp_earned": "xp_earned"},
+        "referrals": {"referee_user_id": "referred_user_id", "status": "referral_status"},
         "tasks": {
             "category": "task_category",
             "task_status": "status",
@@ -727,8 +728,15 @@ def load_dashboard_data():
         {
             "referral_id": "",
             "referrer_user_id": "",
+            "referee_user_id": "",
             "referred_user_id": "",
+            "referral_code": "",
+            "channel": "Unknown",
+            "status": "Unknown",
             "referral_status": "Unknown",
+            "registered_at": pd.NaT,
+            "activated_at": pd.NaT,
+            "reward_xp_credited": 0,
             "created_at": pd.NaT
         }
     )
@@ -796,7 +804,7 @@ def load_dashboard_data():
         "daily_activity": ["activity_date"],
         "wallet_ledger": ["created_at", "transaction_datetime"],
         "withdrawals": ["requested_at", "processed_at"],
-        "referrals": ["created_at"],
+        "referrals": ["created_at", "registered_at", "activated_at"],
         "tasks": ["created_at", "completed_at", "started_datetime", "completed_datetime"],
         "milestones": ["achieved_at"]
     }
@@ -832,7 +840,8 @@ def load_dashboard_data():
         ],
         "withdrawals": ["amount"],
         "tasks": ["xp_earned", "reward_points_allocated"],
-        "feature_events": ["xp_earned"]
+        "feature_events": ["xp_earned"],
+        "referrals": ["reward_xp_credited"]
     }
 
     for dataset_name, columns in numeric_columns.items():
@@ -4020,10 +4029,9 @@ elif section == "Referral & Virality":
     if referrals_df.empty:
 
         show_notice(
-            "Referral relationship records are not available in the "
-            "current dataset. Referral acquisition and referral-related "
-            "event engagement are shown separately and must not be "
-            "interpreted as verified referral conversions.",
+            "No referral relationship records are loaded. Add the synthetic QA fixture "
+            "for dashboard testing or ingest validated relationship records. Referral "
+            "events and acquisition-source labels alone do not prove conversion.",
             "warning"
         )
 
@@ -4100,9 +4108,27 @@ elif section == "Referral & Virality":
         "user_id"
     )
 
-    referral_relationship_count = len(
-        filtered_referrals
+    referral_relationship_count = len(filtered_referrals)
+
+    referral_status_values = (
+        filtered_referrals["referral_status"].fillna("").astype(str).str.lower()
+        if not filtered_referrals.empty else pd.Series(dtype=str)
     )
+    referral_links_created = referral_relationship_count
+    referral_invites_sent = int(referral_status_values.isin([
+        "invite_sent", "registered", "activated", "reward_disbursed"
+    ]).sum())
+    referral_registered = int(
+        filtered_referrals["referee_user_id"].notna().sum()
+    ) if "referee_user_id" in filtered_referrals.columns else int(
+        filtered_referrals["referred_user_id"].notna().sum()
+    )
+    referral_activated = int(referral_status_values.isin([
+        "activated", "reward_disbursed"
+    ]).sum())
+    referral_rewards_disbursed = int((referral_status_values == "reward_disbursed").sum())
+    referral_signup_conversion = safe_percent(referral_registered, referral_links_created)
+    referral_activation_rate = safe_percent(referral_activated, referral_registered)
 
     referral_col1, referral_col2, referral_col3, referral_col4, referral_col5 = st.columns(5)
 
@@ -4373,6 +4399,18 @@ elif section == "Referral & Virality":
             .astype(str)
             .value_counts()
             .reset_index()
+        )
+
+        st.markdown("#### Referral conversion checks")
+        conversion_cols = st.columns(4)
+        conversion_cols[0].metric("Invites Sent", f"{referral_invites_sent:,}")
+        conversion_cols[1].metric("Registered Referees", f"{referral_registered:,}")
+        conversion_cols[2].metric("Activated Referees", f"{referral_activated:,}")
+        conversion_cols[3].metric("Rewards Marked Disbursed", f"{referral_rewards_disbursed:,}")
+        st.caption(
+            f"Signup conversion: {referral_signup_conversion:.1f}% of relationship records; "
+            f"activation: {referral_activation_rate:.1f}% of registered referees. "
+            "These figures are synthetic QA metrics when the test fixture is loaded."
         )
 
         referral_status_summary.columns = [
