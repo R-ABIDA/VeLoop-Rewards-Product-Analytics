@@ -4488,15 +4488,16 @@ elif section == "Data Quality & Audit":
 
         if DATABASE_CONNECTED:
             st.success(
-                "PostgreSQL is connected. The figures below are the results of "
-                "the completed SQL audit; they are a recorded "
-                "verification snapshot, not live recalculations."
+                "PostgreSQL is connected. The figures below are based on a "
+                "previously completed SQL audit and are presented as a "
+                "recorded verification snapshot, not live recalculations."
             )
         else:
             st.warning(
                 "The dashboard is not currently connected to PostgreSQL. "
-                "The figures below are retained as a dated SQL audit snapshot "
-                "and may differ from the active CSV / Excel fallback data."
+                "The figures below are retained as a previously completed "
+                "SQL audit snapshot and may differ from the active CSV / "
+                "Excel fallback data."
             )
 
         snapshot_cols = st.columns(4)
