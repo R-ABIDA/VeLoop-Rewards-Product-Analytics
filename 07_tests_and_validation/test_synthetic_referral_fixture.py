@@ -46,6 +46,20 @@ class SyntheticReferralFixtureTests(unittest.TestCase):
         self.assertAlmostEqual(registered / len(self.rows) * 100, 60.0)
         self.assertAlmostEqual(activated / registered * 100, 60.0)
 
+    def test_referrer_exists_before_referral_creation(self):
+        users_path = Path(__file__).resolve().parents[1] / "01_raw_data" / "users_import_ready.csv"
+        with users_path.open(encoding="utf-8", newline="") as handle:
+            users = {row["user_id"]: row for row in csv.DictReader(handle)}
+        from datetime import datetime
+        parse = lambda value: datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
+        for row in self.rows:
+            referrer_registered = parse(users[row["referrer_user_id"]]["registration_datetime"])
+            referral_created = parse(row["created_at"][:19])
+            self.assertLess(referrer_registered, referral_created)
+            if row["referee_user_id"]:
+                referee_registered = parse(users[row["referee_user_id"]]["registration_datetime"])
+                self.assertGreaterEqual(referee_registered, referral_created)
+
 
 if __name__ == "__main__":
     unittest.main()
