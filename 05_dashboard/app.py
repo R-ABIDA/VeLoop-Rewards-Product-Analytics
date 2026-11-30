@@ -3545,7 +3545,7 @@ elif section == "Wallet & Withdrawal":
             fig = px.bar(
                 withdrawal_amount_summary,
                 x="status",
-                y="amount",
+                y="fiat_amount",
                 color="status",
                 text_auto=".2f",
                 color_discrete_sequence=[
