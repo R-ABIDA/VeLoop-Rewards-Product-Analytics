@@ -9,7 +9,7 @@ WITH ranked_users AS (
         user_id,
         referral_code,
         registration_datetime,
-        ROW_NUMBER() OVER (ORDER BY user_id) AS rn
+        ROW_NUMBER() OVER (ORDER BY registration_datetime, user_id) AS rn
     FROM veloop.users
 ),
 fixture AS (
@@ -18,8 +18,7 @@ fixture AS (
         referrer.user_id AS referrer_user_id,
         referee.user_id AS referee_user_id,
         referrer.referral_code,
-        GREATEST(referrer.registration_datetime, referee.registration_datetime)
-            - INTERVAL '1 day' AS created_at,
+        referrer.registration_datetime + INTERVAL '1 hour' AS created_at,
         CASE
             WHEN gs <= 50 THEN 'Link_Created'
             WHEN gs <= 100 THEN 'Invite_Sent'
