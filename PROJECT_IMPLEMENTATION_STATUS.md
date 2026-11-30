@@ -87,3 +87,8 @@ The referrals table has no structured referrer/referee rows; task_activity and m
 **Conclusion:** event validation, double-entry balancing, wallet balance reconciliation, and platform ledger snapshot reconciliation passed for the audited database snapshot. The daily activity exceptions and empty tables remain documented limitations. All records are simulated analytical test data.
 
 **Classification:** simulated source data; proposed production architecture; live integrations not verified unless supported by execution evidence.
+
+
+## Synthetic referral QA fixture
+
+The audited PostgreSQL `referrals` table had no structured referrer/referee rows at the time of that read-only check; task_activity and milestones were empty; and the persisted data_quality_audit_log had no entries. Referral telemetry is not proof of referral conversion. A separate 250-row synthetic referral QA fixture is now available in `02_processed_data/referrals.csv`, with a matching test-only SQL seed in `03_analysis_and_models/sql/07_seed_synthetic_referral_test_data.sql`. The fixture does not alter the database unless the seed is deliberately executed in a designated test database.
