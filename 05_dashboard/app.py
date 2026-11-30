@@ -5009,6 +5009,17 @@ elif section == "Data Quality & Audit":
 
                 st.markdown("### Column Information")
 
+                # Count unique values safely, including nested JSON/list/dict cells.
+                def safe_unique_count(series):
+                    normalized_values = []
+                    for value in series:
+                        try:
+                            hash(value)
+                            normalized_values.append(value)
+                        except TypeError:
+                            normalized_values.append(repr(value))
+                    return int(pd.Series(normalized_values, dtype="object").nunique(dropna=True))
+
                 column_info = pd.DataFrame({
                     "Column": selected_explorer_df.columns,
                     "Data Type": [
@@ -5020,7 +5031,7 @@ elif section == "Data Quality & Audit":
                         for column in selected_explorer_df.columns
                     ],
                     "Unique Values": [
-                        int(selected_explorer_df[column].nunique())
+                        safe_unique_count(selected_explorer_df[column])
                         for column in selected_explorer_df.columns
                     ]
                 })
@@ -5086,9 +5097,22 @@ elif section == "Data Quality & Audit":
 
             else:
 
-                st.info(
-                    "The selected dataset is empty or no file has been uploaded."
-                )
+                if explorer_source == "Dashboard Dataset":
+                    if selected_dataset_name == "Referrals":
+                        st.warning(
+                            "No structured referral relationship records are available "
+                            "in PostgreSQL (0 rows). Referral event telemetry and "
+                            "acquisition-source data remain available in their separate sections."
+                        )
+                    else:
+                        st.info(
+                            f"No records are currently available in the selected dataset: "
+                            f"{selected_dataset_name}."
+                        )
+                else:
+                    st.info(
+                        "Upload a CSV or Excel file to explore its contents."
+                    )
 
     # =========================================================================
     # TAB 3 — REPORTS & EXPORTS
