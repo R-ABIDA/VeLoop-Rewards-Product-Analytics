@@ -11,6 +11,7 @@ This fabricated QA fixture exercises the referral relationship model and dashboa
 - Status distribution: 50 Link_Created, 50 Invite_Sent, 60 Registered, 50 Activated, 40 Reward_Disbursed.
 - Registered-or-later records include a referee user ID; pre-registration states leave it NULL.
 - Only Reward_Disbursed rows carry a simulated reward credit of 100 XP.
+- Referrer registration precedes referral creation; referee registration occurs at or after the relationship creation timestamp.
 
 ## Expected QA results
 
