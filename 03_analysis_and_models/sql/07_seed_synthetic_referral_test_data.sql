@@ -28,12 +28,11 @@ fixture AS (
         END AS status,
         CASE
             WHEN gs <= 100 THEN NULL
-            ELSE GREATEST(referrer.registration_datetime, referee.registration_datetime)
+            ELSE referee.registration_datetime
         END AS registered_at,
         CASE
             WHEN gs <= 160 THEN NULL
-            ELSE GREATEST(referrer.registration_datetime, referee.registration_datetime)
-                 + INTERVAL '1 day'
+            ELSE referee.registration_datetime + INTERVAL '1 day'
         END AS activated_at
     FROM generate_series(1, 250) AS gs
     JOIN ranked_users AS referrer ON referrer.rn = gs
