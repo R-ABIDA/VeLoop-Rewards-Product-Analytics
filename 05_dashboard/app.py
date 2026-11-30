@@ -4482,9 +4482,9 @@ elif section == "Data Quality & Audit":
 
         st.subheader("Data Integrity Overview")
 
-        # Dated SQL audit snapshot. These figures are intentionally labelled
-        # with the verification date and are not recalculated by dashboard filters.
-        st.markdown("### Verified PostgreSQL Integrity Snapshot — 30 Nov 2026")
+        # SQL audit snapshot. These figures are presented as a recorded verification result
+        # and are not recalculated by dashboard filters.
+        st.markdown("### Verified PostgreSQL Integrity Snapshot")
 
         if DATABASE_CONNECTED:
             st.success(
