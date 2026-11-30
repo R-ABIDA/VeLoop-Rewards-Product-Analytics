@@ -4594,49 +4594,50 @@ elif section == "Data Quality & Audit":
                 duplicate_rows = int(duplicate_check_df.duplicated().sum())
             else:
                 duplicate_rows = 0
-            duplicate_ids = 0
+            # Check only the table's actual primary key. Foreign keys such as
+            # user_id in sessions/events legitimately repeat and are not duplicates.
+            primary_key_by_dataset = {
+                "Users": "user_id",
+                "Sessions": "session_id",
+                "Feature Events": "event_id",
+                "Daily Activity": "activity_id",
+                "Wallet Accounts": "account_id",
+                "Wallet Ledger": "entry_id",
+                "Withdrawals": "withdrawal_id",
+                "Referrals": "referral_id"
+            }
 
-            possible_id_columns = [
-                "id",
-                "user_id",
-                "session_id",
-                "event_id",
-                "activity_id",
-                "wallet_id",
-                "withdrawal_id",
-                "referral_id"
-            ]
+            primary_key = primary_key_by_dataset.get(dataset_name)
+            duplicate_ids = None
 
-            for column in possible_id_columns:
+            if primary_key and primary_key in dataset.columns:
+                valid_ids = dataset[primary_key].dropna()
+                duplicate_ids = int(valid_ids.duplicated().sum())
+            elif row_count == 0:
+                duplicate_ids = 0
 
-                if column in dataset.columns:
-
-                    valid_ids = dataset[column].dropna()
-
-                    if not valid_ids.empty:
-                        duplicate_ids = max(
-                            duplicate_ids,
-                            int(valid_ids.duplicated().sum())
-                        )
+            if row_count == 0:
+                audit_status = "EMPTY"
+            elif primary_key is None or primary_key not in dataset.columns:
+                audit_status = "NOT CONFIGURED"
+            elif (
+                missing_cells > 0
+                or duplicate_rows > 0
+                or (duplicate_ids is not None and duplicate_ids > 0)
+            ):
+                audit_status = "REVIEW"
+            else:
+                audit_status = "CHECKED"
 
             audit_records.append({
                 "Dataset": dataset_name,
+                "Primary Key Checked": primary_key or "Not configured",
                 "Rows": row_count,
                 "Columns": len(dataset.columns),
                 "Missing Cells": missing_cells,
                 "Duplicate Rows": duplicate_rows,
                 "Duplicate IDs": duplicate_ids,
-                "Status": (
-                    "EMPTY"
-                    if row_count == 0
-                    else (
-                        "REVIEW"
-                        if missing_cells > 0
-                        or duplicate_rows > 0
-                        or duplicate_ids > 0
-                        else "CHECKED"
-                    )
-                )
+                "Status": audit_status
             })
 
         audit_df = pd.DataFrame(audit_records)
