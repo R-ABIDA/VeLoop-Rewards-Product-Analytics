@@ -4482,6 +4482,80 @@ elif section == "Data Quality & Audit":
 
         st.subheader("Data Integrity Overview")
 
+        # Dated SQL audit snapshot. These figures are intentionally labelled
+        # with the verification date and are not recalculated by dashboard filters.
+        st.markdown("### Verified PostgreSQL Integrity Snapshot — 30 Nov 2026")
+
+        if DATABASE_CONNECTED:
+            st.success(
+                "PostgreSQL is connected. The figures below are the results of "
+                "the completed SQL audit on 30 Nov 2026; they are a dated "
+                "verification snapshot, not live recalculations."
+            )
+        else:
+            st.warning(
+                "The dashboard is not currently connected to PostgreSQL. "
+                "The figures below are retained as a dated SQL audit snapshot "
+                "and may differ from the active CSV / Excel fallback data."
+            )
+
+        snapshot_cols = st.columns(4)
+        snapshot_cols[0].metric("Validation Tests Passed", "144 / 144")
+        snapshot_cols[1].metric("Balanced Transactions", "1,340 / 1,340")
+        snapshot_cols[2].metric("Wallet Accounts Matched", "2,001 / 2,001")
+        snapshot_cols[3].metric("Daily Activity Exceptions", "423")
+
+        postgres_audit_snapshot = pd.DataFrame([
+            {"Audit Area": "Users", "Verified Rows / Result": "1,000"},
+            {"Audit Area": "Sessions", "Verified Rows / Result": "7,913"},
+            {"Audit Area": "Feature Events", "Verified Rows / Result": "35,704"},
+            {"Audit Area": "Daily Activity", "Verified Rows / Result": "6,667"},
+            {"Audit Area": "Wallet Accounts", "Verified Rows / Result": "2,001"},
+            {"Audit Area": "Wallet Ledger", "Verified Rows / Result": "2,680"},
+            {"Audit Area": "Withdrawals", "Verified Rows / Result": "180"},
+            {"Audit Area": "Referral Relationships", "Verified Rows / Result": "0 — unavailable"},
+            {"Audit Area": "Task Activity", "Verified Rows / Result": "0 — unavailable"},
+            {"Audit Area": "Milestones", "Verified Rows / Result": "0 — unavailable"},
+            {"Audit Area": "Persisted Data Quality Audit Log", "Verified Rows / Result": "0 — no persisted entries"},
+            {"Audit Area": "Event Validation", "Verified Rows / Result": "144 passed, 0 failed"},
+            {"Audit Area": "Double-Entry Transactions", "Verified Rows / Result": "1,340 balanced, 0 unbalanced"},
+            {"Audit Area": "Wallet Balance Reconciliation", "Verified Rows / Result": "2,001 matched, 0 mismatched"},
+            {"Audit Area": "Platform Ledger Snapshots", "Verified Rows / Result": "1,320 matched, 0 mismatched"},
+        ])
+
+        st.dataframe(
+            postgres_audit_snapshot,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.markdown("### Daily Activity Task-Count Exceptions")
+
+        exception_cols = st.columns(4)
+        exception_cols[0].metric("Affected Rows", "423")
+        exception_cols[1].metric("Affected Users", "315")
+        exception_cols[2].metric("Affected Dates", "121")
+        exception_cols[3].metric("Excess Completions", "519")
+
+        st.caption(
+            "Exception date range: 16 Apr 2026 to 15 Sep 2026. "
+            "The 423 rows have tasks_completed greater than tasks_started. "
+            "These are flagged for investigation and have not been silently corrected."
+        )
+
+        with st.expander("Audit limitations and interpretation"):
+            st.markdown(
+                """
+                - The PostgreSQL referrals table has no referrer/referee relationship records. Referral event telemetry does not prove verified referral conversion or reward attribution.
+                - PostgreSQL task_activity and milestones contain no records. Separate workbook task/milestone counts are not PostgreSQL runtime counts.
+                - The persisted data_quality_audit_log is empty; event validation results are stored separately.
+                - Wallet and withdrawal records are simulated test data, not real customer funds or bank payouts.
+                - This is a dated SQL verification snapshot, not a live recalculation of the current dashboard filters.
+                """
+            )
+
+        st.markdown("---")
+
         datasets_for_audit = {
             "Users": filtered_users,
             "Sessions": filtered_sessions,
