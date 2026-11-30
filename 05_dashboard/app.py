@@ -3612,8 +3612,7 @@ elif section == "Wallet & Withdrawal":
             ["processing", "pending", "requested"]
         ).sum()
     )
-
-     settled_amount = safe_sum(
+    settled_amount = safe_sum(
     filtered_withdrawals[
         withdrawal_status_normalized.isin(
             ["settled", "completed", "success", "successful"]
