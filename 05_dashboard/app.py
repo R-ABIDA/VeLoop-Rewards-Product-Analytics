@@ -3613,19 +3613,19 @@ elif section == "Wallet & Withdrawal":
         ).sum()
     )
 
-    settled_amount = safe_sum(
-        filtered_withdrawals[
-            withdrawal_status_normalized.isin(
-                ["settled", "completed", "success", "successful"]
-            )
-        ],
-        "amount"
-    ) if not filtered_withdrawals.empty else 0
+     settled_amount = safe_sum(
+    filtered_withdrawals[
+        withdrawal_status_normalized.isin(
+            ["settled", "completed", "success", "successful"]
+        )
+    ],
+    "fiat_amount"
+) if not filtered_withdrawals.empty else 0
 
-    withdrawal_success_rate = safe_percent(
-        settled_count,
-        total_withdrawal_records
-    )
+withdrawal_success_rate = safe_percent(
+    settled_count,
+    total_withdrawal_records
+)
 
     withdrawal_col1, withdrawal_col2, withdrawal_col3, withdrawal_col4 = st.columns(4)
 
