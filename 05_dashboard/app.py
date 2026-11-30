@@ -3575,92 +3575,92 @@ elif section == "Wallet & Withdrawal":
             )
 
 
-    # --------------------------------------------------------
-    # 22.4 WITHDRAWAL PERFORMANCE
-    # --------------------------------------------------------
+# --------------------------------------------------------
+# 22.4 WITHDRAWAL PERFORMANCE
+# --------------------------------------------------------
 
-    st.markdown("---")
+st.markdown("---")
 
-    card_header(
-        "Withdrawal Performance Indicators"
+card_header(
+    "Withdrawal Performance Indicators"
+)
+
+withdrawal_status_normalized = (
+    filtered_withdrawals["status"]
+    .fillna("")
+    .astype(str)
+    .str.lower()
+    .str.strip()
+    if not filtered_withdrawals.empty
+    else pd.Series(dtype=str)
+)
+
+settled_count = int(
+    withdrawal_status_normalized.isin(
+        ["settled", "completed", "success", "successful"]
+    ).sum()
+)
+
+rejected_count = int(
+    withdrawal_status_normalized.isin(
+        ["rejected", "failed", "declined"]
+    ).sum()
+)
+
+processing_count = int(
+    withdrawal_status_normalized.isin(
+        ["processing", "pending", "requested"]
+    ).sum()
+)
+
+settled_amount = (
+    safe_sum(
+        filtered_withdrawals[
+            withdrawal_status_normalized.isin(
+                ["settled", "completed", "success", "successful"]
+            )
+        ],
+        "fiat_amount"
     )
-
-    withdrawal_status_normalized = (
-        filtered_withdrawals["status"]
-        .fillna("")
-        .astype(str)
-        .str.lower()
-        .str.strip()
-        if not filtered_withdrawals.empty
-        else pd.Series(dtype=str)
-    )
-
-    settled_count = int(
-        withdrawal_status_normalized.isin(
-            ["settled", "completed", "success", "successful"]
-        ).sum()
-    )
-
-    rejected_count = int(
-        withdrawal_status_normalized.isin(
-            ["rejected", "failed", "declined"]
-        ).sum()
-    )
-
-    processing_count = int(
-        withdrawal_status_normalized.isin(
-            ["processing", "pending", "requested"]
-        ).sum()
-    )
-    settled_amount = safe_sum(
-    filtered_withdrawals[
-        withdrawal_status_normalized.isin(
-            ["settled", "completed", "success", "successful"]
-        )
-    ],
-    "fiat_amount"
-) if not filtered_withdrawals.empty else 0
+    if not filtered_withdrawals.empty
+    else 0
+)
 
 withdrawal_success_rate = safe_percent(
     settled_count,
     total_withdrawal_records
 )
 
-    withdrawal_col1, withdrawal_col2, withdrawal_col3, withdrawal_col4 = st.columns(4)
+withdrawal_col1, withdrawal_col2, withdrawal_col3, withdrawal_col4 = st.columns(4)
 
-    with withdrawal_col1:
-
-        st.metric(
-            "Settled Withdrawals",
-            f"{settled_count:,}"
-        )
-
-    with withdrawal_col2:
-
-        st.metric(
-            "Rejected Withdrawals",
-            f"{rejected_count:,}"
-        )
-
-    with withdrawal_col3:
-
-        st.metric(
-            "Processing / Pending",
-            f"{processing_count:,}"
-        )
-
-    with withdrawal_col4:
-
-        st.metric(
-            "Settled Amount",
-            f"₹{settled_amount:,.2f}"
-        )
-
-    st.caption(
-        f"Settled withdrawal rate: {withdrawal_success_rate:.2f}% "
-        "of withdrawal records in the selected date range."
+with withdrawal_col1:
+    st.metric(
+        "Settled Withdrawals",
+        f"{settled_count:,}"
     )
 
+with withdrawal_col2:
+    st.metric(
+        "Rejected Withdrawals",
+        f"{rejected_count:,}"
+    )
+
+with withdrawal_col3:
+    st.metric(
+        "Processing / Pending",
+        f"{processing_count:,}"
+    )
+
+with withdrawal_col4:
+    st.metric(
+        "Settled Amount",
+        f"₹{settled_amount:,.2f}"
+    )
+
+st.caption(
+    f"Settled withdrawal rate: {withdrawal_success_rate:.2f}% "
+    "of withdrawal records in the selected date range."
+)
 
     # --------------------------------------------------------
     # 22.5 WALLET DAILY INTERACTIONS
