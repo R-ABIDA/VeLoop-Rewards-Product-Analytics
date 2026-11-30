@@ -4500,9 +4500,22 @@ elif section == "Referral & Virality":
             "- Event activity does not prove a successful conversion."
         )
 
-        st.write(
-            "- Empty relationship data prevents conversion-rate calculation."
-        )
+        if not filtered_referrals.empty:
+            st.write(
+                "- Referral relationship records are available for the selected period; "
+                "relationship-based conversion and activation metrics are calculated from these records."
+            )
+            st.write(
+                "- The loaded referral relationships are synthetic QA records, not verified production conversions."
+            )
+        else:
+            st.write(
+                "- No referral relationship records fall within the selected period; "
+                "relationship-based conversion rates cannot be calculated."
+            )
+            st.write(
+                "- Referral acquisition and event engagement must be interpreted separately from relationship conversions."
+            )
 
         st.write(
             "- Attribution requires a validated referral relationship."
