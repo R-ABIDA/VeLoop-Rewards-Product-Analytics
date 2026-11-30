@@ -1344,7 +1344,6 @@ else:
 
 
 # Filter activity datasets.
-
 filtered_daily = filter_by_date(
     daily_df,
     "activity_date",
@@ -1373,9 +1372,10 @@ filtered_tasks = filter_by_date(
     end_date
 )
 
+# FIX: Use the actual PostgreSQL timestamp column
 filtered_wallet_ledger = filter_by_date(
     wallet_ledger_df,
-    "transaction_datetime",
+    "created_at",
     start_date,
     end_date
 )
@@ -1393,6 +1393,7 @@ filtered_referrals = filter_by_date(
     start_date,
     end_date
 )
+
 
 # Shared aliases used by the Data Quality and Audit section.
 filtered_daily_activity = filtered_daily.copy()
@@ -1426,9 +1427,7 @@ filtered_tasks = filter_by_device(
 )
 
 
-# ------------------------------------------------------------
 # Search feature and event names
-# ------------------------------------------------------------
 
 if search_query.strip():
 
@@ -1464,6 +1463,7 @@ if search_query.strip():
 else:
 
     filtered_features = features_df.copy()
+    
 
 # ============================================================
 # 15. TASK ACTIVITY VALIDATION
