@@ -64,7 +64,7 @@ The app attempts PostgreSQL first and uses file fallback if database loading fai
 
 ## 6. SQL and data model
 
-`03_analysis_and_models/sql/` contains the schema DDL, six analytical SQL scripts, and `load_to_postgres.py`. These files define a proposed/analytical model. A schema file existing in the repository does not prove successful deployment. The PostgreSQL veloop schema was successfully connected and audited on 2026-11-30. The verified runtime counts and integrity results are documented in Section 11 below.
+`03_analysis_and_models/sql/` contains the schema DDL, six analytical SQL scripts, and `load_to_postgres.py`. These files define a proposed/analytical model. A schema file existing in the repository does not prove successful deployment. The PostgreSQL veloop schema was successfully connected and audited during a read-only verification session. The recorded runtime counts and integrity results are documented in Section 11 below.
 
 ## 7. Deliverables
 
@@ -86,12 +86,12 @@ Configure PostgreSQL locally using Streamlit secrets or environment variables. N
 
 ## 10. Status and evidence
 
-See [`PROJECT_IMPLEMENTATION_STATUS.md`](PROJECT_IMPLEMENTATION_STATUS.md) and `07_tests_and_validation/evidence/` for dated verification details.
+See [`PROJECT_IMPLEMENTATION_STATUS.md`](PROJECT_IMPLEMENTATION_STATUS.md) and `07_tests_and_validation/evidence/` for verification details.
 
 
-## 11. PostgreSQL runtime integrity audit — 2026-11-30
+## 11. PostgreSQL runtime integrity audit
 
-The veloop PostgreSQL schema was connected and checked using read-only SQL validation queries. The results below are a dated runtime snapshot; they are not the same as workbook/CSV counts and may change if the database is subsequently modified.
+The veloop PostgreSQL schema was connected and checked using read-only SQL validation queries. The results below are a recorded runtime snapshot; they are not the same as workbook/CSV counts and may change if the database is subsequently modified.
 
 ### Runtime table counts
 
