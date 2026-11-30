@@ -64,7 +64,7 @@ The app attempts PostgreSQL first and uses file fallback if database loading fai
 
 ## 6. SQL and data model
 
-`03_analysis_and_models/sql/` contains the schema DDL, six analytical SQL scripts, and `load_to_postgres.py`. These files define a proposed/analytical model. A schema file existing in the repository does not prove successful deployment. The archived PostgreSQL evidence currently says `AUTH_REQUIRED_NOT_VERIFIED`.
+`03_analysis_and_models/sql/` contains the schema DDL, six analytical SQL scripts, and `load_to_postgres.py`. These files define a proposed/analytical model. A schema file existing in the repository does not prove successful deployment. The PostgreSQL veloop schema was successfully connected and audited on 2026-11-30. The verified runtime counts and integrity results are documented in Section 11 below.
 
 ## 7. Deliverables
 
@@ -87,6 +87,49 @@ Configure PostgreSQL locally using Streamlit secrets or environment variables. N
 ## 10. Status and evidence
 
 See [`PROJECT_IMPLEMENTATION_STATUS.md`](PROJECT_IMPLEMENTATION_STATUS.md) and `07_tests_and_validation/evidence/` for dated verification details.
+
+
+## 11. PostgreSQL runtime integrity audit — 2026-11-30
+
+The veloop PostgreSQL schema was connected and checked using read-only SQL validation queries. The results below are a dated runtime snapshot; they are not the same as workbook/CSV counts and may change if the database is subsequently modified.
+
+### Runtime table counts
+
+| Table | Rows |
+|---|---:|
+| users | 1,000 |
+| sessions | 7,913 |
+| feature_events | 35,704 |
+| daily_activity | 6,667 |
+| wallet_accounts | 2,001 |
+| wallet_ledger | 2,680 |
+| withdrawals | 180 |
+| referrals | 0 |
+| task_activity | 0 |
+| milestones | 0 |
+| data_quality_audit_log | 0 |
+
+### Verified integrity checks
+
+| Check | Result | Outcome |
+|---|---:|---|
+| Event validation tests | 144 passed, 0 failed | PASS |
+| Double-entry ledger transactions | 1,340 balanced, 0 unbalanced | PASS |
+| Wallet account balances reconciled to opening balance plus ledger movements | 2,001 matched, 0 mismatched | PASS |
+| Platform-account ledger snapshots | 1,320 matched, 0 mismatched | PASS |
+| Daily activity task-count exceptions | 423 rows across 315 users and 121 dates | REVIEW |
+
+The daily activity exceptions span **2026-04-16 through 2026-09-15**. Across those exception rows, 322 tasks were recorded as started and 841 as completed, a total excess of 519 completions. The condition is tasks_completed > tasks_started; these records are flagged, not silently corrected.
+
+### Interpretation and limitations
+
+- The PostgreSQL referrals table contains no referrer/referee relationship records. Referral-related event telemetry and acquisition-source labels do not establish verified referral conversion or reward attribution.
+- PostgreSQL task_activity and milestones contain no records, even though separate source workbooks/processed files contain task and milestone data. Source-file counts must not be reported as PostgreSQL runtime counts.
+- data_quality_audit_log contains zero persisted audit entries. The 144 event-validation test results are recorded separately in event_validation_test_log.
+- The 423 daily-activity exceptions require disclosure and source-level investigation; no unsupported correction is applied.
+- The wallet and withdrawal records are simulated test records. Balanced ledger entries and reconciled balances do not represent actual customer funds, bank transfers, or real payouts.
+
+**Audit conclusion:** the verified event-validation, double-entry transaction, wallet-account balance, and platform-ledger snapshot checks passed for this database snapshot. The daily activity exceptions and empty referral/task/milestone/audit-log tables remain documented limitations. All project data remains simulated and must not be presented as production customer or financial activity.
 
 ---
 **Integrity policy:** `SIMULATED DATA — CREATED FOR ANALYTICAL TESTING`
