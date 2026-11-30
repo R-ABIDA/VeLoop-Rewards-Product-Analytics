@@ -1164,7 +1164,8 @@ for dataset, date_column in [
     (daily_df, "activity_date"),
     (events_df, "event_datetime"),
     (sessions_df, "session_start"),
-    (tasks_df, "created_at")
+    (tasks_df, "created_at"),
+    (referrals_df, "created_at")
 ]:
 
     if (
@@ -1173,10 +1174,12 @@ for dataset, date_column in [
         and date_column in dataset.columns
     ):
 
+        # Normalize mixed naive / timezone-aware timestamps consistently.
         valid_dates = pd.to_datetime(
             dataset[date_column],
-            errors="coerce"
-        ).dropna()
+            errors="coerce",
+            utc=True
+        ).dropna().dt.tz_convert(None)
 
         if not valid_dates.empty:
 
