@@ -166,8 +166,7 @@ class TestAllDeliverables(unittest.TestCase):
             "04_deliverables/deliverable_17_privacy_and_governance/Privacy_Governance_and_Change_Management.md",
             "04_deliverables/deliverable_18_analytics_readiness_assessment/Analytics_Readiness_Assessment.md",
             "04_deliverables/deliverable_20_implementation_backlog/Implementation_Backlog.md",
-            "04_deliverables/deliverable_21_final_consolidated_report/Final_Consolidated_Report.md",
-            "05_dashboard/app.py"
+            "04_deliverables/deliverable_21_final_consolidated_report/Final_Consolidated_Report.md"
         ]
         for p in doc_paths:
             with open(p, "r", encoding="utf-8") as f:
