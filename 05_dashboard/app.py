@@ -4499,8 +4499,8 @@ elif section == "Data Quality & Audit":
             "Wallet Ledger": ["ledger_id", "ledger_entry_id", "entry_id"],
             "Withdrawals": ["withdrawal_id"],
             "Referrals": ["referral_id"],
-            "Event Catalog": ["event_id", "catalog_event_id"],
-            "Event Validation Log": ["test_log_id", "validation_log_id", "log_id"]
+            "Event Catalog": ["event_name"],
+            "Event Validation Log": ["test_id"]
         }
 
         audit_records = []
