@@ -108,7 +108,7 @@ Any record totals, referential-integrity percentages, or anomaly counts in these
 
 The public Streamlit deployment URL has been provided for project review and dashboard access.
 
-The dashboard source and deployment URL are available as project artifacts. Successful public runtime health, complete interactive functionality, data freshness, and live database connectivity must be verified separately. The archived PostgreSQL execution evidence is `AUTH_REQUIRED_NOT_VERIFIED`; therefore, successful live PostgreSQL operation is not claimed.
+The dashboard source and deployment URL are available as project artifacts. During the 1 December 2026 manual verification session, the owner confirmed the dashboard displayed Neon PostgreSQL Connected and Data source: PostgreSQL, and all seven sections and interactive checks worked. This confirms the tested session only; it does not establish continuous public availability, uptime, or production integrations. See the dated runtime verification record in `07_tests_and_validation/`.
 
 ### 2.8 Work Package N: Developer Analytics Handoff (Deliverable 15)
 
@@ -237,28 +237,22 @@ python -m unittest discover -s 07_tests_and_validation -p "test_*.py"
 | Failed | 0 |
 | Errors | 0 |
 
-This result applies to the automated suite in the review environment. It does not establish successful live PostgreSQL execution, public hosting, production integrations, or payment settlement.
+This result applies to the automated suite in the review environment. It does not establish production integrations or actual payment settlement. The separate owner-confirmed dashboard runtime test and read-only Neon PostgreSQL audit are documented below and in the dated runtime verification record.
 
 ### 6.2 Database execution status
 
-The archived PostgreSQL execution evidence reports:
+A read-only audit of the connected Neon-hosted PostgreSQL database and schema `veloop` was completed during the project verification work. The audit returned the table counts and reconciliation results recorded in Section 11.2 and the dated dashboard runtime verification record.
 
-```text
-AUTH_REQUIRED_NOT_VERIFIED
-```
+The owner also confirmed that the dashboard displayed **Neon PostgreSQL Connected** and **Data source: PostgreSQL** during the 1 December 2026 manual test.
 
-Therefore, successful authenticated execution against the intended live PostgreSQL instance is not established by the available evidence.
+This evidence supports a successful connection and read-only audit for the tested database session/snapshot. It does not imply that every DDL/ingestion script was re-executed in that session, that the database will remain continuously available, or that production financial/referral integrations exist.
 
-The following remain separate verification activities:
+Remaining verification boundaries include:
 
-- Successful database authentication.
-- DDL execution.
-- Data ingestion.
-- Live table counts.
-- Primary-key and foreign-key validation.
-- Referential-integrity checks.
-- Wallet ledger/account reconciliation.
-- PostgreSQL-connected dashboard testing.
+- Separate evidence for full DDL and ingestion execution history.
+- Foreign-key/orphan validation for every relationship, where applicable.
+- PostgreSQL-connected and file-fallback runtime tests in any additional target environments.
+- Ongoing deployment health and uptime monitoring.
 
 ### 6.3 Data validation limitations
 
