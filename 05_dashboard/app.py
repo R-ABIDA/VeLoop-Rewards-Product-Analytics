@@ -3459,6 +3459,23 @@ elif section == "Wallet & Withdrawal":
         "current_balance"
     )
 
+    # The platform token pool is one account within the aggregate wallet table.
+    # Show it separately so it is not confused with the sum of all wallet accounts.
+    platform_pool_balance = None
+    platform_pool_opening_balance = None
+    if (
+        not wallet_accounts_df.empty
+        and "account_id" in wallet_accounts_df.columns
+        and {"opening_balance", "current_balance"}.issubset(wallet_accounts_df.columns)
+    ):
+        platform_pool_mask = wallet_accounts_df["account_id"].astype(str).str.contains(
+            "PLATFORM-TOKEN-POOL", case=False, na=False
+        )
+        platform_pool_rows = wallet_accounts_df.loc[platform_pool_mask]
+        if len(platform_pool_rows) == 1:
+            platform_pool_balance = safe_number(platform_pool_rows.iloc[0]["current_balance"])
+            platform_pool_opening_balance = safe_number(platform_pool_rows.iloc[0]["opening_balance"])
+
     total_ledger_records = len(filtered_wallet_ledger)
 
     total_ledger_amount = safe_sum(
@@ -3474,7 +3491,7 @@ elif section == "Wallet & Withdrawal":
     )
 
 
-    wallet_col1, wallet_col2, wallet_col3, wallet_col4, wallet_col5 = st.columns(5)
+    wallet_col1, wallet_col2, wallet_col3, wallet_col4, wallet_col5, wallet_col6 = st.columns(6)
 
     with wallet_col1:
 
@@ -3493,7 +3510,7 @@ elif section == "Wallet & Withdrawal":
     with wallet_col3:
 
         st.metric(
-            "Current Balance",
+            "Aggregate Wallet Balances",
             f"₹{total_current_balance:,.2f}"
         )
 
@@ -3511,6 +3528,23 @@ elif section == "Wallet & Withdrawal":
             f"{total_withdrawal_records:,}"
         )
 
+    with wallet_col6:
+        if platform_pool_balance is not None:
+            st.metric(
+                "Platform Token Pool Balance",
+                f"{platform_pool_balance:,.2f}"
+            )
+        else:
+            st.metric(
+                "Platform Token Pool Balance",
+                "Unavailable"
+            )
+
+    st.caption(
+        "Aggregate Wallet Balances sum all wallet accounts. The Platform Token Pool "
+        "Balance is the separate system-liability account balance; amounts are shown "
+        "in the dataset's recorded units."
+    )
 
     st.markdown("---")
 
@@ -3672,21 +3706,28 @@ elif section == "Wallet & Withdrawal":
         ).sum()
     )
 
-    settled_amount = safe_sum(
+    settled_withdrawal_rows = (
         filtered_withdrawals[
             withdrawal_status_normalized.isin(
                 ["settled", "completed", "success", "successful"]
             )
-        ],
-        "fiat_amount"
-    ) if not filtered_withdrawals.empty else 0
+        ].copy()
+        if not filtered_withdrawals.empty else pd.DataFrame()
+    )
+
+    settled_fiat_amount = safe_sum(
+        settled_withdrawal_rows, "fiat_amount"
+    )
+    settled_token_amount = safe_sum(
+        settled_withdrawal_rows, "tokens_debited"
+    )
 
     withdrawal_success_rate = safe_percent(
         settled_count,
         total_withdrawal_records
     )
 
-    withdrawal_col1, withdrawal_col2, withdrawal_col3, withdrawal_col4 = st.columns(4)
+    withdrawal_col1, withdrawal_col2, withdrawal_col3, withdrawal_col4, withdrawal_col5 = st.columns(5)
 
     with withdrawal_col1:
 
@@ -3712,8 +3753,14 @@ elif section == "Wallet & Withdrawal":
     with withdrawal_col4:
 
         st.metric(
-            "Settled Amount",
-            f"₹{settled_amount:,.2f}"
+            "Settled Fiat Amount",
+            f"₹{settled_fiat_amount:,.2f}"
+        )
+
+    with withdrawal_col5:
+        st.metric(
+            "Settled Tokens",
+            f"{settled_token_amount:,.2f}"
         )
 
     st.caption(
@@ -4007,7 +4054,9 @@ elif section == "Wallet & Withdrawal":
         display_columns = [
             "withdrawal_id",
             "user_id",
-            "amount",
+            "tokens_debited",
+            "fiat_currency",
+            "fiat_amount",
             "status",
             "requested_at",
             "processed_at"
@@ -4602,14 +4651,17 @@ elif section == "Data Quality & Audit":
             {"Audit Area": "Wallet Accounts", "Verified Rows / Result": "2,001"},
             {"Audit Area": "Wallet Ledger", "Verified Rows / Result": "2,680"},
             {"Audit Area": "Withdrawals", "Verified Rows / Result": "180"},
-            {"Audit Area": "Referral Relationships", "Verified Rows / Result": "0 — unavailable"},
+            {"Audit Area": "Referral Relationships", "Verified Rows / Result": "250 total; 150 complete; 100 early-stage records missing referrer IDs"},
             {"Audit Area": "Task Activity", "Verified Rows / Result": "0 — unavailable"},
             {"Audit Area": "Milestones", "Verified Rows / Result": "0 — unavailable"},
             {"Audit Area": "Persisted Data Quality Audit Log", "Verified Rows / Result": "0 — no persisted entries"},
             {"Audit Area": "Event Validation", "Verified Rows / Result": "144 passed, 0 failed"},
             {"Audit Area": "Double-Entry Transactions", "Verified Rows / Result": "1,340 balanced, 0 unbalanced"},
-            {"Audit Area": "Wallet Balance Reconciliation", "Verified Rows / Result": "2,001 matched, 0 mismatched"},
-            {"Audit Area": "Platform Ledger Snapshots", "Verified Rows / Result": "1,320 matched, 0 mismatched"},
+            {"Audit Area": "Wallet Balance Reconciliation", "Verified Rows / Result": "2,001 matched, 0 mismatched; total difference 0.00"},
+            {"Audit Area": "Double-Entry Transactions", "Verified Rows / Result": "1,340 balanced, 0 unbalanced"},
+            {"Audit Area": "Historical Ledger Balance-After Replay", "Verified Rows / Result": "1,830 matched; 850 snapshot exceptions across 21 accounts"},
+            {"Audit Area": "Withdrawal Settlement / Reversal", "Verified Rows / Result": "100/100 settlements and 10/10 reversals passed"},
+            {"Audit Area": "Referral Relationship Quality", "Verified Rows / Result": "0 self-referrals; 0 registered records missing referrer; 100 incomplete early-stage records"},
         ])
 
         st.dataframe(
@@ -4635,11 +4687,14 @@ elif section == "Data Quality & Audit":
         with st.expander("Audit limitations and interpretation"):
             st.markdown(
                 """
-                - The PostgreSQL referrals table has no referrer/referee relationship records. Referral event telemetry does not prove verified referral conversion or reward attribution.
-                - PostgreSQL task_activity and milestones contain no records. Separate workbook task/milestone counts are not PostgreSQL runtime counts.
-                - The persisted data_quality_audit_log is empty; event validation results are stored separately.
-                - Wallet and withdrawal records are simulated test data, not real customer funds or bank payouts.
-                - This is a dated SQL verification snapshot, not a live recalculation of the current dashboard filters.
+                - The referrals table contains 250 synthetic QA records: 150 complete relationships and 100 early-stage Link_Created / Invite_Sent records without referrer IDs. There are 0 self-referrals and 0 registered records missing referrers.
+                - Wallet closing-balance reconciliation passed for all 2,001 accounts with 0.00 total difference. The separate platform token pool closing balance was 712,417.59 in the recorded dataset units.
+                - All 1,340 double-entry transactions balanced. Historical balance_after replay matched 1,830 of 2,680 ledger entries; 850 snapshot exceptions affect 21 accounts. These are historical snapshot inconsistencies, not evidence of missing funds; the underlying generation issue remains unresolved.
+                - Withdrawal ledger checks passed for all 100 settled withdrawals and all 10 reversed withdrawals. The other 70 records are requested, processing, or rejected and have no settlement entry expected.
+                - Daily activity contains 423 documented task-count exceptions across 315 users and 121 dates, with 519 excess completions. They are retained and not silently corrected.
+                - PostgreSQL task_activity and milestones contain no records. The persisted data_quality_audit_log is empty; event validation results are stored separately.
+                - Wallet and withdrawal records and referral QA relationships are simulated test data, not real customer funds, bank payouts, or verified production conversions.
+                - This is a recorded SQL verification snapshot, not a live recalculation of the current dashboard filters.
                 """
             )
 
@@ -5190,9 +5245,10 @@ elif section == "Data Quality & Audit":
                 if explorer_source == "Dashboard Dataset":
                     if selected_dataset_name == "Referrals":
                         st.warning(
-                            "No structured referral relationship records are available "
-                            "in PostgreSQL (0 rows). Referral event telemetry and "
-                            "acquisition-source data remain available in their separate sections."
+                            "No referral relationship records are available for the current "
+                            "selected filters. The verified database audit snapshot contains "
+                            "250 synthetic QA records; 150 are complete relationships and "
+                            "100 are incomplete early-stage records."
                         )
                     else:
                         st.info(
