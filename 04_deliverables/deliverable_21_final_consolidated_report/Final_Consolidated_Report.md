@@ -284,12 +284,12 @@ The following limitations remain important:
 
 1. Source datasets are synthetic and cannot establish actual customer or business performance.
 2. Workbook/CSV record counts are not confirmed live PostgreSQL counts.
-3. The archived database evidence is `AUTH_REQUIRED_NOT_VERIFIED`.
+3. An earlier archived database execution record was `AUTH_REQUIRED_NOT_VERIFIED`; a later owner-confirmed dashboard session displayed Neon PostgreSQL Connected and PostgreSQL as the active data source. This confirms the connection indicator during that session, not continuous uptime or a full ingestion audit.
 4. Task activity in source files does not prove task records exist in the live database.
 5. Referral event activity does not prove validated referral relationships or conversion.
 6. Simulated wallet and withdrawal records do not establish actual financial settlement.
-7. Dashboard source code does not independently prove successful operation in a deployed environment.
-8. A public Streamlit deployment URL has been provided, but successful runtime health and complete functionality require separate verification.
+7. Dashboard source code alone does not prove runtime behaviour; the project owner has separately confirmed the seven-section dashboard, filters, charts, exports, refresh, and PostgreSQL connection indicator during a manual session.
+8. The project owner opened the public Streamlit URL in an incognito/private browser without signing in on 1 December 2026. This verifies public access at that time, not continuous availability or an uptime SLA.
 9. Proposed event tracking, KPI, governance, and pipeline specifications are not proof of production implementation.
 
 ---
@@ -307,7 +307,7 @@ The following limitations remain important:
 | High | Keep unsupported task/referral/payout metrics unavailable | Dashboard and query validation |
 | Medium | Verify wallet reconciliation | Database reconciliation evidence |
 | Medium | Verify referral relationships and conversion logic | Referrer/referee mapping and conversion evidence |
-| Medium | Verify public deployment health | Successful public URL access, deployment logs, and health-check evidence |
+| Medium | Monitor public deployment availability over time | Deployment logs, recurring health checks, and uptime evidence |
 | Medium | Regenerate final PDF/PPTX exports | Updated exports and source-to-export comparison |
 
 ---
@@ -318,7 +318,7 @@ The VELOOP Rewards Product Analytics, Data Readiness & Data Management project p
 
 The repository inventory includes 21 deliverable folders, simulated source datasets, processed CSV files, profiling and audit scripts, SQL models, dashboard source code, validation scripts, supporting reports, and presentation files.
 
-The automated test suite is reported as 40 passed, 0 failed, and 0 errors in the review environment. This is useful test evidence, but it does not establish live database operation or production deployment.
+The automated test suite is reported as 40 passed, 0 failed, and 0 errors in the review environment. Separately, the project owner confirmed a Neon-connected dashboard session and successful public access in an incognito/private browser on 1 December 2026. These manual checks do not establish continuous database or hosting availability.
 
 The project establishes a foundation for:
 
@@ -336,11 +336,11 @@ A public Streamlit deployment URL has been provided for project review:
 
 [VELOOP Rewards — Product Analytics Dashboard](https://veloop-rewards-appuct-analytics-crpntwuvkwxjzq9besdn7x.streamlit.app/)
 
-The URL provides a public access point for the dashboard. Its runtime health, interactive functionality, and database connectivity should be assessed separately.
+The project owner opened the URL in an incognito/private browser without signing in on 1 December 2026. During the same manual verification session, the owner confirmed all seven dashboard sections, filters, charts/tooltips, exports, refresh, and the Neon PostgreSQL connection indicator. This is a point-in-time owner-confirmed check, not continuous uptime monitoring or an independent automated browser test.
 
 The final implementation classification is:
 
-**A simulated-data analytics and data-readiness implementation with repository artifacts, a provided public Streamlit deployment URL, and review-environment test evidence.** The intended Neon/PostgreSQL architecture is documented, while successful live database execution, deployment health, and production financial/referral integrations remain subject to further verification.
+**A simulated-data analytics and data-readiness implementation with repository artifacts, a manually verified seven-section Streamlit dashboard showing a Neon PostgreSQL connection during the test session, public incognito access confirmed on 1 December 2026, and review-environment automated test evidence.** Continuous deployment health and production financial/referral integrations remain subject to further verification.
 
 ---
 
