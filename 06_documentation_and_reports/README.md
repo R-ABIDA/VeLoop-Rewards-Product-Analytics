@@ -32,8 +32,8 @@ All primary deliverables are maintained with full version control and audit trai
    * [Data Quality Audit Report & Anomaly Workbook](04_deliverables/deliverable_13_data_quality_audit/Data_Quality_Audit_Report.md)
    * [Production Data Pipeline Proposal (Medallion Architecture)](04_deliverables/deliverable_16_data_pipeline_proposal/Data_Pipeline_Proposal.md)
 5. **Business Intelligence & Execution:**
-   * [10-Module Dashboard Blueprint](04_deliverables/deliverable_14_dashboard_blueprint/Dashboard_Blueprint_Specifications.md)
-   * [Streamlit 10-Module Application](05_dashboard/app.py)
+   * [7-Section Dashboard Blueprint](04_deliverables/deliverable_14_dashboard_blueprint/Dashboard_Blueprint_Specifications.md)
+   * [Streamlit 7-Section Application](05_dashboard/app.py)
    * [Jupyter Data Profiling Notebook](03_analysis_and_models/notebooks/01_simulated_data_profiling.ipynb)
    * [Developer Analytics Handoff Specification](04_deliverables/deliverable_15_developer_handoff/Developer_Analytics_Handoff.md)
    * [Privacy Governance & Change Management](04_deliverables/deliverable_17_privacy_and_governance/Privacy_Governance_and_Change_Management.md)
@@ -42,6 +42,12 @@ All primary deliverables are maintained with full version control and audit trai
 
 
 
-## Current project status 
+## Current project status — updated 1 December 2026
 
-The dashboard source has seven navigation sections. The automated test suite passed 40/40 tests in the review environment. Archived PostgreSQL evidence remains `AUTH_REQUIRED_NOT_VERIFIED`; public deployment and production integrations are not verified. All supplied business data and wallet/withdrawal examples are simulated. See [`PROJECT_IMPLEMENTATION_STATUS.md`](../PROJECT_IMPLEMENTATION_STATUS.md).
+The dashboard has seven navigation sections. The project owner manually confirmed that all seven sections, Neon PostgreSQL connection display, date filters, charts/tooltips, CSV/Excel exports, and dashboard refresh worked during the 1 December 2026 verification session. See the [dashboard runtime verification report](../07_tests_and_validation/dashboard_runtime_verification_2026-12-01.md).
+
+The automated test suite is separately reported as 40/40 passed in the review environment. The read-only Neon PostgreSQL audit and wallet reconciliation results are summarized in the final consolidated report. These checks do not establish production payment/referral integrations or continuous public uptime.
+
+The existing PowerPoint file is accompanied by [executive presentation update notes](EXECUTIVE_PRESENTATION_UPDATE_NOTES.md); the PPTX binary itself has not been regenerated in this update. Actual dashboard UI screenshots still need to be added under `07_tests_and_validation/evidence/dashboard/`.
+
+All supplied business data and wallet/withdrawal examples are simulated. See [`PROJECT_IMPLEMENTATION_STATUS.md`](../PROJECT_IMPLEMENTATION_STATUS.md) and the [requirements tracker](../REQUIREMENTS_AND_DELIVERABLES_TRACKER.md).
