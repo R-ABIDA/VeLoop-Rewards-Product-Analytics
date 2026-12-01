@@ -2,7 +2,6 @@
 VELOOP REWARDS — PRODUCT ANALYTICS & BI DASHBOARD
 """
 
-SIMULATED DATA — CREATED FOR ANALYTICAL TESTING
 # ============================================================
 # 1. IMPORTS
 # ============================================================
