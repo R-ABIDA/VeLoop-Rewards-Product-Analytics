@@ -4468,139 +4468,172 @@ elif section == "Data Quality & Audit":
     with quality_tab:
 
         st.subheader("Data Integrity Overview")
+        st.caption(
+            "Integrity checks use the complete loaded datasets, independent of "
+            "the dashboard date, device, and search filters."
+        )
 
+        # Use complete source datasets for quality checks. Filtered frames are
+        # intended for analytics, not whole-dataset integrity totals.
         datasets_for_audit = {
-            "Users": filtered_users,
-            "Sessions": filtered_sessions,
-            "Feature Events": filtered_events,
-            "Daily Activity": filtered_daily_activity,
+            "Users": users_df,
+            "Sessions": sessions_df,
+            "Feature Events": events_df,
+            "Daily Activity": daily_df,
             "Wallet Accounts": wallet_accounts_df,
-            "Wallet Ledger": filtered_wallet_ledger,
-            "Withdrawals": filtered_withdrawals,
-            "Referrals": filtered_referrals,
+            "Wallet Ledger": wallet_ledger_df,
+            "Withdrawals": withdrawals_df,
+            "Referrals": referrals_df,
             "Event Catalog": event_catalog_df,
-            "Event Validation Log": event_validation_df
+            "Event Validation Log": validation_log_df
+        }
+
+        # Only true row identifiers are checked here. user_id in sessions,
+        # events, ledger, and referrals is a foreign key and may repeat.
+        primary_key_candidates = {
+            "Users": ["user_id"],
+            "Sessions": ["session_id"],
+            "Feature Events": ["event_id"],
+            "Daily Activity": ["activity_id", "daily_activity_id", "daily_id"],
+            "Wallet Accounts": ["account_id", "wallet_account_id", "wallet_id"],
+            "Wallet Ledger": ["ledger_id", "ledger_entry_id", "entry_id"],
+            "Withdrawals": ["withdrawal_id"],
+            "Referrals": ["referral_id"],
+            "Event Catalog": ["event_id", "catalog_event_id"],
+            "Event Validation Log": ["test_log_id", "validation_log_id", "log_id"]
         }
 
         audit_records = []
+        missing_field_records = []
+        primary_key_checks_available = 0
 
-        for dataset_name, dataset in datasets_for_audit.items():
+        for dataset_name, source_dataset in datasets_for_audit.items():
 
-            if dataset is None:
-                dataset = pd.DataFrame()
-
-            row_count = len(dataset)
-
-            missing_cells = (
-                int(dataset.isna().sum().sum())
-                if not dataset.empty else 0
+            dataset = (
+                source_dataset.copy()
+                if source_dataset is not None
+                else pd.DataFrame()
             )
+            row_count = len(dataset)
+            missing_cells = int(dataset.isna().sum().sum()) if not dataset.empty else 0
 
             if not dataset.empty:
                 duplicate_check_df = dataset.copy()
-
-                for column in duplicate_check_df.columns: 
-                    duplicate_check_df[column] = duplicate_check_df[column].map(
-                        make_hashable
-                    )
-
+                for column in duplicate_check_df.columns:
+                    duplicate_check_df[column] = duplicate_check_df[column].map(make_hashable)
                 duplicate_rows = int(duplicate_check_df.duplicated().sum())
             else:
                 duplicate_rows = 0
-            duplicate_ids = 0
 
-            possible_id_columns = [
-                "id",
-                "user_id",
-                "session_id",
-                "event_id",
-                "activity_id",
-                "wallet_id",
-                "withdrawal_id",
-                "referral_id"
-            ]
+            primary_key_column = next(
+                (column for column in primary_key_candidates.get(dataset_name, [])
+                 if column in dataset.columns),
+                None
+            )
 
-            for column in possible_id_columns:
+            if primary_key_column and not dataset.empty:
+                primary_key_checks_available += 1
+                valid_ids = dataset[primary_key_column].dropna()
+                duplicate_ids = int(valid_ids.duplicated().sum())
+                missing_primary_keys = int(dataset[primary_key_column].isna().sum())
+            else:
+                duplicate_ids = None
+                missing_primary_keys = None
 
-                if column in dataset.columns:
+            if not dataset.empty:
+                null_counts = dataset.isna().sum()
+                for column, count in null_counts[null_counts > 0].items():
+                    missing_field_records.append({
+                        "Dataset": dataset_name,
+                        "Column": column,
+                        "Missing Values": int(count),
+                        "Interpretation": "Review source availability / business rule"
+                    })
 
-                    valid_ids = dataset[column].dropna()
-
-                    if not valid_ids.empty:
-                        duplicate_ids = max(
-                            duplicate_ids,
-                            int(valid_ids.duplicated().sum())
-                        )
+            if row_count == 0:
+                status = "EMPTY"
+            elif duplicate_rows > 0 or (duplicate_ids is not None and duplicate_ids > 0):
+                status = "REVIEW"
+            elif missing_cells > 0 or missing_primary_keys:
+                status = "INFO — NULLs PRESENT"
+            else:
+                status = "CHECKED"
 
             audit_records.append({
                 "Dataset": dataset_name,
                 "Rows": row_count,
                 "Columns": len(dataset.columns),
+                "Primary Key": primary_key_column or "Not identified",
+                "Missing Primary Keys": missing_primary_keys,
                 "Missing Cells": missing_cells,
                 "Duplicate Rows": duplicate_rows,
                 "Duplicate IDs": duplicate_ids,
-                "Status": (
-                    "EMPTY"
-                    if row_count == 0
-                    else (
-                        "REVIEW"
-                        if missing_cells > 0
-                        or duplicate_rows > 0
-                        or duplicate_ids > 0
-                        else "CHECKED"
-                    )
-                )
+                "Status": status
             })
 
         audit_df = pd.DataFrame(audit_records)
+        missing_fields_df = pd.DataFrame(missing_field_records)
 
         total_audit_rows = int(audit_df["Rows"].sum())
         total_missing_cells = int(audit_df["Missing Cells"].sum())
         total_duplicate_rows = int(audit_df["Duplicate Rows"].sum())
-        total_duplicate_ids = int(audit_df["Duplicate IDs"].sum())
+        total_duplicate_ids = int(audit_df["Duplicate IDs"].fillna(0).sum())
+        total_missing_primary_keys = int(audit_df["Missing Primary Keys"].fillna(0).sum())
+        unassessed_primary_keys = int(audit_df["Primary Key"].eq("Not identified").sum())
 
         metric_col1, metric_col2, metric_col3, metric_col4 = st.columns(4)
-
-        metric_col1.metric(
-            "Total Records",
-            f"{total_audit_rows:,}"
-        )
-
-        metric_col2.metric(
-            "Missing Cells",
-            f"{total_missing_cells:,}"
-        )
-
-        metric_col3.metric(
-            "Duplicate Rows",
-            f"{total_duplicate_rows:,}"
-        )
-
-        metric_col4.metric(
-            "Duplicate IDs",
-            f"{total_duplicate_ids:,}"
-        )
+        metric_col1.metric("Total Records", f"{total_audit_rows:,}")
+        metric_col2.metric("Missing Cells", f"{total_missing_cells:,}")
+        metric_col3.metric("Duplicate Rows", f"{total_duplicate_rows:,}")
+        metric_col4.metric("Duplicate Primary-Key IDs", f"{total_duplicate_ids:,}")
 
         st.markdown("### Dataset Audit Results")
+        st.dataframe(audit_df, use_container_width=True, hide_index=True)
 
-        st.dataframe(
-            audit_df,
-            use_container_width=True,
-            hide_index=True
-        )
+        if total_duplicate_ids == 0 and total_duplicate_rows == 0:
+            st.success("No duplicate full rows or duplicate values in the identified primary-key columns were detected.")
+        else:
+            st.warning("Duplicate records or primary-key values require review.")
+
+        if total_missing_primary_keys > 0:
+            st.warning(f"{total_missing_primary_keys:,} records have a missing value in an identified primary-key column.")
+        if unassessed_primary_keys > 0:
+            st.info(
+                f"Primary-key column not identified for {unassessed_primary_keys} dataset(s). "
+                "Those datasets are not included as confirmed zero-duplicate checks."
+            )
+
+        st.markdown("### Missing Values by Dataset and Column")
+        if not missing_fields_df.empty:
+            # Add concise, source-grounded interpretations for the known NULL fields.
+            known_missing_notes = {
+                ("Feature Events", "network_type"): "Source field is not populated; network breakdown unavailable",
+                ("Feature Events", "event_duration_seconds"): "Source field is not populated; event-duration analysis unavailable",
+                ("Sessions", "exit_feature"): "Optional exit telemetry; 466 sessions have no exit feature",
+                ("Users", "last_login_datetime"): "Login timestamp unavailable for these users",
+                ("Users", "referral_source_detail"): "Not applicable to users without referral acquisition detail",
+                ("Referrals", "referee_user_id"): "Invite/link-created stages may not yet have a registered referee",
+                ("Referrals", "registered_at"): "Invite/link-created stages may not yet have a registration timestamp",
+                ("Referrals", "activated_at"): "Pending activation for pre-activation referral stages",
+                ("Withdrawals", "processed_at"): "Status-dependent; requested/processing records may be unprocessed",
+                ("Withdrawals", "payout_reference"): "Status-dependent; not every withdrawal has a payout reference",
+                ("Withdrawals", "failure_reason"): "Status-dependent; reason is expected only for applicable failure/rejection states"
+            }
+            missing_fields_df["Interpretation"] = missing_fields_df.apply(
+                lambda row: known_missing_notes.get(
+                    (row["Dataset"], row["Column"]),
+                    row["Interpretation"]
+                ),
+                axis=1
+            )
+            st.dataframe(missing_fields_df, use_container_width=True, hide_index=True)
+        else:
+            st.success("No NULL cells were detected in the audited datasets.")
 
         st.markdown("### Data Quality Distribution")
-
-        status_counts = (
-            audit_df["Status"]
-            .value_counts()
-            .reset_index()
-        )
-
+        status_counts = audit_df["Status"].value_counts().reset_index()
         status_counts.columns = ["Status", "Datasets"]
-
         if not status_counts.empty:
-
             fig_quality = px.pie(
                 status_counts,
                 names="Status",
@@ -4608,181 +4641,68 @@ elif section == "Data Quality & Audit":
                 hole=0.55,
                 title="Dataset Quality Status"
             )
-
-            fig_quality = style_fig(fig_quality)
-
-            st.plotly_chart(
-                fig_quality,
-                use_container_width=True
-            )
+            st.plotly_chart(style_fig(fig_quality), use_container_width=True)
 
         st.markdown("### Task Validation Checks")
-
         task_validation_records = []
-
-        if not filtered_daily_activity.empty:
-
-            task_data = filtered_daily_activity.copy()
-
-            task_columns = [
-                "tasks_started",
-                "tasks_completed",
-                "tasks_failed",
-                "xp_earned"
-            ]
-
-            for column in task_columns:
-
+        if not daily_df.empty:
+            task_data = daily_df.copy()
+            for column in ["tasks_started", "tasks_completed", "tasks_failed", "xp_earned"]:
                 if column in task_data.columns:
-
-                    numeric_values = pd.to_numeric(
-                        task_data[column],
-                        errors="coerce"
-                    )
-
-                    negative_count = int(
-                        (numeric_values < 0).sum()
-                    )
-
-                    missing_count = int(
-                        numeric_values.isna().sum()
-                    )
-
+                    numeric_values = pd.to_numeric(task_data[column], errors="coerce")
+                    negative_count = int((numeric_values < 0).sum())
+                    missing_count = int(numeric_values.isna().sum())
                     task_validation_records.append({
                         "Validation": f"{column} non-negative",
                         "Records Checked": len(task_data),
                         "Invalid Records": negative_count,
                         "Missing Values": missing_count,
-                        "Result": (
-                            "PASS"
-                            if negative_count == 0
-                            else "REVIEW"
-                        )
+                        "Result": "PASS" if negative_count == 0 else "REVIEW"
                     })
 
-            if (
-                "tasks_started" in task_data.columns
-                and "tasks_completed" in task_data.columns
-            ):
-
-                started = pd.to_numeric(
-                    task_data["tasks_started"],
-                    errors="coerce"
-                )
-
-                completed = pd.to_numeric(
-                    task_data["tasks_completed"],
-                    errors="coerce"
-                )
-
-                invalid_completion = int(
-                    (completed > started).fillna(False).sum()
-                )
-
+            if "tasks_started" in task_data.columns and "tasks_completed" in task_data.columns:
+                started = pd.to_numeric(task_data["tasks_started"], errors="coerce")
+                completed = pd.to_numeric(task_data["tasks_completed"], errors="coerce")
+                invalid_completion = int((completed > started).fillna(False).sum())
                 task_validation_records.append({
                     "Validation": "Completed tasks <= Started tasks",
                     "Records Checked": len(task_data),
                     "Invalid Records": invalid_completion,
-                    "Missing Values": int(
-                        started.isna().sum() + completed.isna().sum()
-                    ),
-                    "Result": (
-                        "PASS"
-                        if invalid_completion == 0
-                        else "REVIEW"
-                    )
+                    "Missing Values": int(started.isna().sum() + completed.isna().sum()),
+                    "Result": "PASS" if invalid_completion == 0 else "REVIEW"
                 })
 
         if task_validation_records:
-
-            task_validation_df = pd.DataFrame(
-                task_validation_records
-            )
-
-            st.dataframe(
-                task_validation_df,
-                use_container_width=True,
-                hide_index=True
-            )
-
+            st.dataframe(pd.DataFrame(task_validation_records), use_container_width=True, hide_index=True)
         else:
-
-            st.info(
-                "Task validation cannot be performed because "
-                "daily activity data is unavailable."
-            )
+            st.info("Task validation cannot be performed because daily activity data is unavailable.")
 
         st.markdown("### Session Duration Validation")
-
-        if (
-            not filtered_sessions.empty
-            and "session_duration_seconds" in filtered_sessions.columns
-        ):
-
-            session_duration = pd.to_numeric(
-                filtered_sessions["session_duration_seconds"],
-                errors="coerce"
-            )
-
-            invalid_duration = int(
-                (session_duration < 0).sum()
-            )
-
-            missing_duration = int(
-                session_duration.isna().sum()
-            )
-
+        if not sessions_df.empty and "session_duration_seconds" in sessions_df.columns:
+            session_duration = pd.to_numeric(sessions_df["session_duration_seconds"], errors="coerce")
+            invalid_duration = int((session_duration < 0).sum())
+            missing_duration = int(session_duration.isna().sum())
             duration_col1, duration_col2, duration_col3 = st.columns(3)
-
-            duration_col1.metric(
-                "Sessions Checked",
-                f"{len(filtered_sessions):,}"
-            )
-
-            duration_col2.metric(
-                "Negative Durations",
-                f"{invalid_duration:,}"
-            )
-
-            duration_col3.metric(
-                "Missing Durations",
-                f"{missing_duration:,}"
-            )
-
+            duration_col1.metric("Sessions Checked", f"{len(sessions_df):,}")
+            duration_col2.metric("Negative Durations", f"{invalid_duration:,}")
+            duration_col3.metric("Missing Durations", f"{missing_duration:,}")
             if invalid_duration == 0:
-                st.success(
-                    "No negative session durations detected."
-                )
+                st.success("No negative session durations detected.")
             else:
-                st.warning(
-                    f"{invalid_duration:,} sessions have negative durations."
-                )
-
+                st.warning(f"{invalid_duration:,} sessions have negative durations.")
         else:
-
-            st.info(
-                "Session duration data is not available."
-            )
+            st.info("Session duration data is not available.")
 
         st.markdown("### Event Validation Log")
-
-        if not event_validation_df.empty:
-
-            st.dataframe(
-                event_validation_df,
-                use_container_width=True,
-                hide_index=True
-            )
-
+        if not validation_log_df.empty:
+            st.dataframe(validation_log_df, use_container_width=True, hide_index=True)
         else:
-
-            st.info(
-                "No event validation log records are available."
-            )
+            st.info("No event validation log records are available.")
 
         st.caption(
-            "Audit results are calculated from the currently filtered "
-            "datasets. Missing values are not automatically treated as errors."
+            "Missing cells are reported as observed NULLs, not automatically as errors. "
+            "Repeated foreign-key values (for example, user_id across many events) are not counted as duplicate IDs. "
+            "Audit totals are calculated from the complete loaded datasets, not the dashboard filters."
         )
 
     # =========================================================================
@@ -5056,6 +4976,10 @@ elif section == "Data Quality & Audit":
             {
                 "Metric": "Data Quality Duplicate Rows",
                 "Value": total_duplicate_rows
+            },
+            {
+                "Metric": "Data Quality Duplicate Primary-Key IDs",
+                "Value": total_duplicate_ids
             }
         ])
 
