@@ -3,7 +3,7 @@
 **Update date:** 1 December 2026  
 **Purpose:** Content update notes for the existing `VELOOP_Rewards_Executive_Presentation.pptx`.
 
-This file records the latest verified status to incorporate when refreshing the PowerPoint deck. The binary PPTX itself has not been edited by this commit.
+This file records the latest verified status to incorporate when refreshing the PowerPoint deck. The binary PPTX itself has not been edited by this commit. The source Markdown and these update notes are the editable content references; the PDF/PPTX exports still need regeneration and review.
 
 ## Recommended slide update: Dashboard verification
 
@@ -40,6 +40,11 @@ Detailed record: [Dashboard Runtime Verification](../07_tests_and_validation/das
 
 All source and transaction data is simulated analytical test data. The 423 task-count exceptions remain documented; they were not silently corrected. PostgreSQL task_activity and milestones were empty in the audited snapshot, so metrics dependent on those tables must remain unavailable.
 
+## Recommended slide update: Public deployment access
+
+- Public Streamlit URL opened successfully in an incognito/private browser without signing in on 1 December 2026.
+- This confirms point-in-time public access only; it is not an uptime guarantee or independent health-monitoring result.
+
 ## Recommended slide update: Verification status and limitations
 
 **Passed in the tested session**
@@ -53,7 +58,7 @@ All source and transaction data is simulated analytical test data. The 423 task-
 
 **Still requires separate evidence**
 - Actual dashboard UI screenshots committed to the GitHub evidence folder
-- Public deployment health/availability over time
+- Public deployment health/availability over time (incognito access was confirmed once; recurring monitoring is not established)
 - Full independent automated browser testing
 - File-fallback dashboard mode
 - Production payment settlement and real-world referral conversion (not implemented/verified)
