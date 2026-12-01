@@ -3410,7 +3410,15 @@ elif section == "Wallet & Withdrawal":
         "current_balance"
     )
 
-    total_ledger_records = len(filtered_wallet_ledger)
+    # Keep the full database count separate from the date-filtered count.
+    # The dashboard date range starts on 2026-04-02, while 68 valid ledger
+    # entries are dated 2026-04-01. They remain in the database and are
+    # excluded only from selected-period activity charts.
+    total_ledger_records = len(wallet_ledger_df)
+    selected_period_ledger_records = len(filtered_wallet_ledger)
+    ledger_records_outside_period = max(
+        total_ledger_records - selected_period_ledger_records, 0
+    )
 
     total_ledger_amount = safe_sum(
         filtered_wallet_ledger,
@@ -3451,7 +3459,7 @@ elif section == "Wallet & Withdrawal":
     with wallet_col4:
 
         st.metric(
-            "Ledger Records",
+            "Total Ledger Records",
             f"{total_ledger_records:,}"
         )
 
@@ -3462,6 +3470,13 @@ elif section == "Wallet & Withdrawal":
             f"{total_withdrawal_records:,}"
         )
 
+
+    st.caption(
+        f"Selected-period ledger records: {selected_period_ledger_records:,} | "
+        f"Outside selected period: {ledger_records_outside_period:,}. "
+        "The total ledger count includes all dates; daily activity charts "
+        "continue to respect the selected date filter."
+    )
 
     st.markdown("---")
 
@@ -5075,7 +5090,11 @@ elif section == "Data Quality & Audit":
                 "Value": len(wallet_accounts_df)
             },
             {
-                "Metric": "Wallet Ledger Records",
+                "Metric": "Wallet Ledger Records (All Dates)",
+                "Value": len(wallet_ledger_df)
+            },
+            {
+                "Metric": "Wallet Ledger Records (Selected Period)",
                 "Value": len(filtered_wallet_ledger)
             },
             {
