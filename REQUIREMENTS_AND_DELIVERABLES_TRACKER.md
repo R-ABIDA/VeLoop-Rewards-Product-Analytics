@@ -37,13 +37,13 @@ The project uses simulated data for analytical testing. No simulated transaction
 | Cleaned datasets | CSV outputs in `02_processed_data/` | Present; simulated |
 | Wallet simulation | Wallet account, ledger, and withdrawal simulation files | Present; simulated |
 | SQL model | DDL, analytical SQL, and ingestion script | Present; live execution not verified |
-| Database | Neon-hosted PostgreSQL architecture and `veloop` schema references | Live execution not verified |
-| Dashboard | `05_dashboard/app.py` and `05_dashboard/db.py` | Source present; runtime verification separate |
+| Database | Neon-hosted PostgreSQL; dashboard displayed Neon PostgreSQL Connected and Data source: PostgreSQL during owner-confirmed runtime checks | Runtime connection indicator verified; not a continuous-uptime guarantee |
+| Dashboard | `05_dashboard/app.py` and `05_dashboard/db.py` | Owner-confirmed PostgreSQL-connected runtime checks completed; see dated verification record |
 | Dashboard navigation | Seven sections implemented using Streamlit sidebar/radio navigation | Source implementation documented |
 | Deliverables | 21 deliverable folders under `04_deliverables/` | Present in supplied repository inventory |
 | Automated tests | Test suite under `07_tests_and_validation/` | 40 passed in the review environment |
 | Presentation | Markdown, HTML, and PPTX artifacts | Present |
-| Public deployment | Deployment URL and health-check evidence | Not established by this status report |
+| Public deployment | Streamlit public URL opened by the project owner in an incognito/private browser without signing in | Owner-confirmed public access check passed on 1 December 2026; not an automated uptime/health-monitoring test |
 | Production integrations | Live wallet settlement, payment, and verified referral integrations | Not verified |
 
 ### Automated test evidence
@@ -65,13 +65,7 @@ This result applies to the automated suite in the review environment. It does no
 
 ### Database verification limitation
 
-The archived PostgreSQL execution evidence reports:
-
-```text
-AUTH_REQUIRED_NOT_VERIFIED
-```
-
-Therefore, successful live database execution is not established by the available evidence. SQL files, connection code, ingestion scripts, and local configuration are repository artifacts, not proof of a successful authenticated database run.
+An earlier archived execution record reported `AUTH_REQUIRED_NOT_VERIFIED`. A later owner-confirmed dashboard session displayed `Neon PostgreSQL Connected` and `Data source: PostgreSQL`, and the owner confirmed that the connection remained available during dashboard interaction and refresh. This supports a runtime connection check for that session; it does not establish continuous uptime or independently audited ingestion history.
 
 ## 3. Dashboard implementation status
 
@@ -100,7 +94,7 @@ The documented theme is light corporate blue:
 
 The theme description must be checked against the latest committed source before future screenshots or exports are produced.
 
-**Verification boundary:** source-code navigation does not independently prove that all seven sections render and operate correctly in every runtime. Both PostgreSQL-connected and file-fallback modes still require explicit runtime testing.
+**Verification boundary:** the project owner confirmed that all seven sections loaded in the PostgreSQL-connected dashboard session. File-fallback mode has not been verified by that test.
 
 ## 4. Data inventory and interpretation limits
 
@@ -305,16 +299,16 @@ Neon is the hosted database platform; PostgreSQL is the relational database engi
 
 | Priority | Required action | Evidence required | Status |
 |---|---|---|---|
-| High | Authenticate to the intended PostgreSQL instance | Successful connection and execution logs | Pending |
-| High | Execute DDL and ingestion against the intended database | Successful execution output and row-load summary | Pending |
-| High | Verify live `veloop` table counts | Dated SQL query output | Pending |
+| High | Preserve authenticated Neon connection evidence | Dated runtime record and database query outputs | Runtime connection indicator owner-confirmed; retain query evidence with its date/context |
+| High | Preserve DDL/ingestion execution evidence | Successful execution output and row-load summary | Historical ingestion execution not independently re-audited in this update |
+| High | Preserve live `veloop` table-count evidence | Dated SQL query output | Snapshot counts previously audited; see final report and runtime evidence |
 | High | Verify primary keys, foreign keys, constraints, and referential integrity | Constraint inspection and orphan-check results | Pending |
-| High | Test PostgreSQL-connected dashboard mode | Runtime screenshots/logs and successful queries | Pending |
+| High | Test PostgreSQL-connected dashboard mode | Runtime screenshots/logs and successful queries | Owner-confirmed runtime checks completed; see `07_tests_and_validation/dashboard_runtime_verification_2026-12-01.md` |
 | High | Test file-fallback dashboard mode | Runtime screenshots/logs using fallback data | Pending |
 | High | Keep unsupported task/referral/payout metrics unavailable | Dashboard and query-level validation | Ongoing requirement |
 | Medium | Verify wallet ledger/account reconciliation in the intended database | Reconciliation query output | Pending |
 | Medium | Verify referral relationship data before reporting conversions | Referrer/referee mapping and conversion evidence | Pending |
-| Medium | Deploy publicly after secrets are configured | Public URL, deployment logs, and health-check evidence | Pending |
+| Medium | Verify public deployment access | Public URL opened in an incognito/private browser without authentication | Owner-confirmed access check passed; automated uptime monitoring not established |
 | Medium | Regenerate PDF/PPTX exports after final Markdown changes | Updated exports and source-to-export comparison | Pending |
 
 
@@ -324,7 +318,7 @@ A manual dashboard verification session was completed by the project owner. The 
 
 Detailed test record: [Dashboard Runtime Verification — 1 December 2026](07_tests_and_validation/dashboard_runtime_verification_2026-12-01.md).
 
-This owner-confirmed manual test supersedes the dashboard-interaction items above for the PostgreSQL-connected runtime. It does **not** establish file-fallback mode, public deployment/health checks, or independent automated browser testing.
+This owner-confirmed manual test supersedes the dashboard-interaction items above for the PostgreSQL-connected runtime. It does **not** establish file-fallback mode or independent automated browser testing.
 
 The owner previously shared screenshots of all seven sections in the ChatGPT project conversation. The screenshot image files have not yet been committed to this repository. Add the actual images under `07_tests_and_validation/evidence/dashboard/` before treating the visual evidence package as complete.
 
@@ -358,4 +352,4 @@ Use these repository documents together:
 
 ---
 
-**Final classification:** Repository artifacts are present in the supplied inventory. Automated tests are reported as 40 passed in the review environment. Source data is simulated. The intended production architecture is documented, but successful live PostgreSQL execution, public deployment, and production integrations are not established by the current evidence.
+**Final classification:** Repository artifacts are present in the supplied inventory. Automated tests are reported as 40 passed in the review environment. Source data is simulated. The project owner confirmed a Neon-connected dashboard runtime session, successful interaction checks across all seven sections, and public dashboard access in an incognito/private browser without signing in on 1 December 2026. These checks do not establish continuous uptime, independent automated browser coverage, file-fallback mode, or production integrations.
