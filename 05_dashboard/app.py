@@ -565,7 +565,6 @@ def load_dashboard_data():
         "sessions": {"device": "device_type"},
         "feature_events": {"device": "device_type", "action_type": "event_name"},
         "daily_activity": {"daily_xp_earned": "xp_earned"},
-        "referrals": {"referee_user_id": "referred_user_id", "status": "referral_status"},
         "tasks": {
             "category": "task_category",
             "task_status": "status",
@@ -728,42 +727,11 @@ def load_dashboard_data():
         {
             "referral_id": "",
             "referrer_user_id": "",
-            "referee_user_id": "",
             "referred_user_id": "",
-            "referral_code": "",
-            "channel": "Unknown",
-            "status": "Unknown",
             "referral_status": "Unknown",
-            "registered_at": pd.NaT,
-            "activated_at": pd.NaT,
-            "reward_xp_credited": 0,
             "created_at": pd.NaT
         }
     )
-
-    # Keep the dashboard status alias synchronized with PostgreSQL's
-    # canonical referrals.status column. Older processed files may contain
-    # a pre-existing referral_status column filled with "Unknown".
-    if "status" in data["referrals"].columns:
-        source_status = (
-            data["referrals"]["status"]
-            .astype("string")
-            .str.strip()
-        )
-        alias_status = (
-            data["referrals"]["referral_status"]
-            .astype("string")
-            .str.strip()
-        )
-        invalid_alias = (
-            alias_status.isna()
-            | alias_status.str.lower().isin(
-                ["", "unknown", "none", "nan", "null"]
-            )
-        )
-        data["referrals"].loc[invalid_alias, "referral_status"] = (
-            source_status.loc[invalid_alias]
-        )
 
     # --------------------------------------------------------
     # 8.12 Standardize task activity
@@ -828,7 +796,7 @@ def load_dashboard_data():
         "daily_activity": ["activity_date"],
         "wallet_ledger": ["created_at", "transaction_datetime"],
         "withdrawals": ["requested_at", "processed_at"],
-        "referrals": ["created_at", "registered_at", "activated_at"],
+        "referrals": ["created_at"],
         "tasks": ["created_at", "completed_at", "started_datetime", "completed_datetime"],
         "milestones": ["achieved_at"]
     }
@@ -864,8 +832,7 @@ def load_dashboard_data():
         ],
         "withdrawals": ["amount"],
         "tasks": ["xp_earned", "reward_points_allocated"],
-        "feature_events": ["xp_earned"],
-        "referrals": ["reward_xp_credited"]
+        "feature_events": ["xp_earned"]
     }
 
     for dataset_name, columns in numeric_columns.items():
@@ -1188,8 +1155,7 @@ for dataset, date_column in [
     (daily_df, "activity_date"),
     (events_df, "event_datetime"),
     (sessions_df, "session_start"),
-    (tasks_df, "created_at"),
-    (referrals_df, "created_at")
+    (tasks_df, "created_at")
 ]:
 
     if (
@@ -1198,12 +1164,10 @@ for dataset, date_column in [
         and date_column in dataset.columns
     ):
 
-        # Normalize mixed naive / timezone-aware timestamps consistently.
         valid_dates = pd.to_datetime(
             dataset[date_column],
-            errors="coerce",
-            utc=True
-        ).dropna().dt.tz_convert(None)
+            errors="coerce"
+        ).dropna()
 
         if not valid_dates.empty:
 
@@ -1595,19 +1559,6 @@ unique_event_users = safe_unique(
 unique_session_users = safe_unique(
     filtered_sessions,
     "user_id"
-)
-
-
-# ============================================================
-# 17. SIMULATED DATA NOTICE
-# ============================================================
-
-show_notice(
-    "SIMULATED DATA — CREATED FOR ANALYTICAL TESTING. "
-    "Dashboard metrics and visualizations must not be interpreted "
-    "as verified live business performance unless independently "
-    "validated against production records.",
-    "data"
 )
 
 
@@ -3459,23 +3410,6 @@ elif section == "Wallet & Withdrawal":
         "current_balance"
     )
 
-    # The platform token pool is one account within the aggregate wallet table.
-    # Show it separately so it is not confused with the sum of all wallet accounts.
-    platform_pool_balance = None
-    platform_pool_opening_balance = None
-    if (
-        not wallet_accounts_df.empty
-        and "account_id" in wallet_accounts_df.columns
-        and {"opening_balance", "current_balance"}.issubset(wallet_accounts_df.columns)
-    ):
-        platform_pool_mask = wallet_accounts_df["account_id"].astype(str).str.contains(
-            "PLATFORM-TOKEN-POOL", case=False, na=False
-        )
-        platform_pool_rows = wallet_accounts_df.loc[platform_pool_mask]
-        if len(platform_pool_rows) == 1:
-            platform_pool_balance = safe_number(platform_pool_rows.iloc[0]["current_balance"])
-            platform_pool_opening_balance = safe_number(platform_pool_rows.iloc[0]["opening_balance"])
-
     total_ledger_records = len(filtered_wallet_ledger)
 
     total_ledger_amount = safe_sum(
@@ -3491,7 +3425,7 @@ elif section == "Wallet & Withdrawal":
     )
 
 
-    wallet_col1, wallet_col2, wallet_col3, wallet_col4, wallet_col5, wallet_col6 = st.columns(6)
+    wallet_col1, wallet_col2, wallet_col3, wallet_col4, wallet_col5 = st.columns(5)
 
     with wallet_col1:
 
@@ -3510,7 +3444,7 @@ elif section == "Wallet & Withdrawal":
     with wallet_col3:
 
         st.metric(
-            "Aggregate Wallet Balances",
+            "Current Balance",
             f"₹{total_current_balance:,.2f}"
         )
 
@@ -3528,23 +3462,6 @@ elif section == "Wallet & Withdrawal":
             f"{total_withdrawal_records:,}"
         )
 
-    with wallet_col6:
-        if platform_pool_balance is not None:
-            st.metric(
-                "Platform Token Pool Balance",
-                f"{platform_pool_balance:,.2f}"
-            )
-        else:
-            st.metric(
-                "Platform Token Pool Balance",
-                "Unavailable"
-            )
-
-    st.caption(
-        "Aggregate Wallet Balances sum all wallet accounts. The Platform Token Pool "
-        "Balance is the separate system-liability account balance; amounts are shown "
-        "in the dataset's recorded units."
-    )
 
     st.markdown("---")
 
@@ -3706,28 +3623,21 @@ elif section == "Wallet & Withdrawal":
         ).sum()
     )
 
-    settled_withdrawal_rows = (
+    settled_amount = safe_sum(
         filtered_withdrawals[
             withdrawal_status_normalized.isin(
                 ["settled", "completed", "success", "successful"]
             )
-        ].copy()
-        if not filtered_withdrawals.empty else pd.DataFrame()
-    )
-
-    settled_fiat_amount = safe_sum(
-        settled_withdrawal_rows, "fiat_amount"
-    )
-    settled_token_amount = safe_sum(
-        settled_withdrawal_rows, "tokens_debited"
-    )
+        ],
+        "fiat_amount"
+    ) if not filtered_withdrawals.empty else 0
 
     withdrawal_success_rate = safe_percent(
         settled_count,
         total_withdrawal_records
     )
 
-    withdrawal_col1, withdrawal_col2, withdrawal_col3, withdrawal_col4, withdrawal_col5 = st.columns(5)
+    withdrawal_col1, withdrawal_col2, withdrawal_col3, withdrawal_col4 = st.columns(4)
 
     with withdrawal_col1:
 
@@ -3753,14 +3663,8 @@ elif section == "Wallet & Withdrawal":
     with withdrawal_col4:
 
         st.metric(
-            "Settled Fiat Amount",
-            f"₹{settled_fiat_amount:,.2f}"
-        )
-
-    with withdrawal_col5:
-        st.metric(
-            "Settled Tokens",
-            f"{settled_token_amount:,.2f}"
+            "Settled Amount",
+            f"₹{settled_amount:,.2f}"
         )
 
     st.caption(
@@ -4054,9 +3958,7 @@ elif section == "Wallet & Withdrawal":
         display_columns = [
             "withdrawal_id",
             "user_id",
-            "tokens_debited",
-            "fiat_currency",
-            "fiat_amount",
+            "amount",
             "status",
             "requested_at",
             "processed_at"
@@ -4105,9 +4007,10 @@ elif section == "Referral & Virality":
     if referrals_df.empty:
 
         show_notice(
-            "No referral relationship records are loaded. Add the synthetic QA fixture "
-            "for dashboard testing or ingest validated relationship records. Referral "
-            "events and acquisition-source labels alone do not prove conversion.",
+            "Referral relationship records are not available in the "
+            "current dataset. Referral acquisition and referral-related "
+            "event engagement are shown separately and must not be "
+            "interpreted as verified referral conversions.",
             "warning"
         )
 
@@ -4184,27 +4087,9 @@ elif section == "Referral & Virality":
         "user_id"
     )
 
-    referral_relationship_count = len(filtered_referrals)
-
-    referral_status_values = (
-        filtered_referrals["referral_status"].fillna("").astype(str).str.lower()
-        if not filtered_referrals.empty else pd.Series(dtype=str)
+    referral_relationship_count = len(
+        filtered_referrals
     )
-    referral_links_created = referral_relationship_count
-    referral_invites_sent = int(referral_status_values.isin([
-        "invite_sent", "registered", "activated", "reward_disbursed"
-    ]).sum())
-    referral_registered = int(
-        filtered_referrals["referee_user_id"].notna().sum()
-    ) if "referee_user_id" in filtered_referrals.columns else int(
-        filtered_referrals["referred_user_id"].notna().sum()
-    )
-    referral_activated = int(referral_status_values.isin([
-        "activated", "reward_disbursed"
-    ]).sum())
-    referral_rewards_disbursed = int((referral_status_values == "reward_disbursed").sum())
-    referral_signup_conversion = safe_percent(referral_registered, referral_links_created)
-    referral_activation_rate = safe_percent(referral_activated, referral_registered)
 
     referral_col1, referral_col2, referral_col3, referral_col4, referral_col5 = st.columns(5)
 
@@ -4255,62 +4140,55 @@ elif section == "Referral & Virality":
 
     with chart_col1:
 
-        card_header("Acquisition Channel Distribution")
+        card_header(
+            "Acquisition Channel Distribution"
+        )
 
-        if not filtered_users.empty and "acquisition_source" in filtered_users.columns:
+        if not filtered_users.empty:
 
             channel_summary = (
                 filtered_users["acquisition_source"]
                 .fillna("Unknown")
                 .astype(str)
-                .str.strip()
-                .replace("", "Unknown")
                 .value_counts()
-                .rename_axis("Channel")
-                .reset_index(name="Users")
+                .reset_index()
             )
-            channel_summary["Share"] = (
-                channel_summary["Users"] / channel_summary["Users"].sum() * 100
-            ).round(1)
+
+            channel_summary.columns = [
+                "Channel",
+                "Users"
+            ]
 
             fig = px.pie(
                 channel_summary,
                 names="Channel",
                 values="Users",
-                hole=0.58,
-                custom_data=["Share"],
+                hole=0.60,
                 color_discrete_sequence=[
-                    COLORS["primary"], COLORS["cyan"], COLORS["purple"],
-                    COLORS["green"], COLORS["yellow"], COLORS["pink"]
+                    COLORS["primary"],
+                    COLORS["cyan"],
+                    COLORS["purple"],
+                    COLORS["green"],
+                    COLORS["yellow"],
+                    COLORS["pink"]
                 ]
             )
+
             fig.update_traces(
                 textposition="inside",
-                texttemplate="%{label}<br>%{value:,} users<br>%{customdata[0]:.1f}%",
-                hovertemplate="<b>%{label}</b><br>Users: %{value:,}<br>Share: %{customdata[0]:.1f}%<extra></extra>"
+                textinfo="percent+label"
             )
-            fig.update_layout(showlegend=True)
 
             st.plotly_chart(
-                style_fig(fig, 390),
+                style_fig(fig, 360),
                 use_container_width=True
-            )
-            st.caption(
-                f"Source coverage: {int(channel_summary['Users'].sum()):,} users. "
-                "Shares use the complete filtered user cohort."
-            )
-            st.dataframe(
-                channel_summary,
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "Users": st.column_config.NumberColumn(format="%d"),
-                    "Share": st.column_config.NumberColumn(format="%.1f%%")
-                }
             )
 
         else:
-            st.info("Acquisition-source data is unavailable for the selected cohort.")
+
+            st.info(
+                "Acquisition channel information is unavailable."
+            )
 
 
     # --------------------------------------------------------
@@ -4319,69 +4197,54 @@ elif section == "Referral & Virality":
 
     with chart_col2:
 
-        card_header("Referral Event Breakdown")
+        card_header(
+            "Referral Event Breakdown"
+        )
 
-        if not referral_event_data.empty and "event_name" in referral_event_data.columns:
+        if not referral_event_data.empty:
 
             referral_event_summary = (
                 referral_event_data["event_name"]
-                .fillna("Unknown")
-                .astype(str)
-                .str.strip()
-                .replace("", "Unknown")
                 .value_counts()
-                .rename_axis("Referral Event")
-                .reset_index(name="Event Count")
+                .reset_index()
             )
-            referral_event_summary["Unique Users"] = referral_event_summary[
-                "Referral Event"
-            ].map(
-                referral_event_data.assign(
-                    event_name=referral_event_data["event_name"]
-                    .fillna("Unknown").astype(str).str.strip().replace("", "Unknown")
-                ).groupby("event_name")["user_id"].nunique()
-                if "user_id" in referral_event_data.columns else {}
-            ).fillna(0).astype(int)
-            referral_event_summary["Event Share"] = (
-                referral_event_summary["Event Count"]
-                / referral_event_summary["Event Count"].sum() * 100
-            ).round(1)
+
+            referral_event_summary.columns = [
+                "Referral Event",
+                "Event Count"
+            ]
 
             fig = px.bar(
                 referral_event_summary,
                 x="Referral Event",
                 y="Event Count",
                 color="Referral Event",
-                text="Event Count",
                 color_discrete_sequence=[
-                    COLORS["primary"], COLORS["cyan"], COLORS["purple"]
+                    COLORS["primary"],
+                    COLORS["cyan"],
+                    COLORS["purple"]
                 ],
-                hover_data=["Unique Users", "Event Share"]
+                text="Event Count"
             )
-            fig.update_traces(textposition="outside", cliponaxis=False)
-            fig.update_layout(showlegend=False, yaxis_title="Events")
+
+            fig.update_traces(
+                textposition="outside"
+            )
+
+            fig.update_layout(
+                showlegend=False
+            )
 
             st.plotly_chart(
-                style_fig(fig, 390),
+                style_fig(fig, 360),
                 use_container_width=True
-            )
-            st.caption(
-                f"Event reconciliation: {int(referral_event_summary['Event Count'].sum()):,} "
-                "events across the listed referral event types."
-            )
-            st.dataframe(
-                referral_event_summary,
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "Event Count": st.column_config.NumberColumn(format="%d"),
-                    "Unique Users": st.column_config.NumberColumn(format="%d"),
-                    "Event Share": st.column_config.NumberColumn(format="%.1f%%")
-                }
             )
 
         else:
-            st.info("No referral-related event records are available for the selected cohort.")
+
+            st.info(
+                "No referral-related event records are available."
+            )
 
 
     st.markdown("---")
@@ -4391,82 +4254,92 @@ elif section == "Referral & Virality":
     # 23.6 DAILY REFERRAL ENGAGEMENT TREND
     # --------------------------------------------------------
 
-    card_header("Daily Referral Engagement Trend")
+    card_header(
+        "Daily Referral Engagement Trend"
+    )
 
-    if not referral_event_data.empty and {
-        "event_datetime", "event_name", "user_id"
-    }.issubset(referral_event_data.columns):
+    if not referral_event_data.empty:
 
         referral_trend = referral_event_data.copy()
-        # Normalize timestamps to UTC so mixed timezone values cannot break grouping.
+
         referral_trend["event_datetime"] = pd.to_datetime(
             referral_trend["event_datetime"],
-            errors="coerce",
-            utc=True
+            errors="coerce"
         )
-        invalid_referral_timestamps = int(referral_trend["event_datetime"].isna().sum())
-        referral_trend = referral_trend.dropna(subset=["event_datetime"])
+
+        referral_trend = referral_trend.dropna(
+            subset=["event_datetime"]
+        )
 
         if not referral_trend.empty:
 
-            referral_trend["Date"] = referral_trend["event_datetime"].dt.strftime("%Y-%m-%d")
+            referral_trend["Date"] = (
+                referral_trend["event_datetime"].dt.date
+            )
+
             referral_daily_summary = (
-                referral_trend.groupby("Date", as_index=False)
+                referral_trend
+                .groupby("Date")
                 .agg(
                     Referral_Events=("event_name", "count"),
                     Unique_Users=("user_id", "nunique")
                 )
-                .sort_values("Date")
+                .reset_index()
             )
 
             fig = go.Figure()
-            fig.add_trace(go.Scatter(
-                x=referral_daily_summary["Date"],
-                y=referral_daily_summary["Referral_Events"],
-                mode="lines+markers",
-                name="Referral Events",
-                line=dict(color=COLORS["cyan"], width=3),
-                hovertemplate="%{x}<br>Referral events: %{y:,}<extra></extra>"
-            ))
-            fig.add_trace(go.Scatter(
-                x=referral_daily_summary["Date"],
-                y=referral_daily_summary["Unique_Users"],
-                mode="lines+markers",
-                name="Unique Users",
-                line=dict(color=COLORS["purple"], width=2),
-                hovertemplate="%{x}<br>Unique users: %{y:,}<extra></extra>"
-            ))
+
+            fig.add_trace(
+                go.Scatter(
+                    x=referral_daily_summary["Date"],
+                    y=referral_daily_summary["Referral_Events"],
+                    mode="lines+markers",
+                    name="Referral Events",
+                    line=dict(
+                        color=COLORS["cyan"],
+                        width=3
+                    )
+                )
+            )
+
+            fig.add_trace(
+                go.Scatter(
+                    x=referral_daily_summary["Date"],
+                    y=referral_daily_summary["Unique_Users"],
+                    mode="lines+markers",
+                    name="Unique Users",
+                    line=dict(
+                        color=COLORS["purple"],
+                        width=2
+                    )
+                )
+            )
+
             fig.update_layout(
-                xaxis_title="Event date (UTC)",
+                xaxis_title="Date",
                 yaxis_title="Count",
-                hovermode="x unified",
-                legend=dict(orientation="h", y=1.12)
+                legend=dict(
+                    orientation="h",
+                    y=1.12
+                )
             )
 
             st.plotly_chart(
-                style_fig(fig, 400),
+                style_fig(fig, 380),
                 use_container_width=True
-            )
-            st.caption(
-                f"Daily totals reconcile to {len(referral_trend):,} timestamped events. "
-                f"{invalid_referral_timestamps:,} events with invalid/missing timestamps "
-                "are excluded from this trend only."
-            )
-            st.dataframe(
-                referral_daily_summary.rename(columns={
-                    "Date": "Event Date (UTC)",
-                    "Referral_Events": "Referral Events",
-                    "Unique_Users": "Unique Users"
-                }),
-                use_container_width=True,
-                hide_index=True
             )
 
         else:
-            st.info("Referral events exist, but no valid event timestamps are available.")
+
+            st.info(
+                "Referral event timestamps are unavailable."
+            )
 
     else:
-        st.info("Daily referral trend requires event_datetime, event_name, and user_id fields.")
+
+        st.info(
+            "Referral trend information is unavailable."
+        )
 
 
     # --------------------------------------------------------
@@ -4487,18 +4360,6 @@ elif section == "Referral & Virality":
             .astype(str)
             .value_counts()
             .reset_index()
-        )
-
-        st.markdown("#### Referral conversion checks")
-        conversion_cols = st.columns(4)
-        conversion_cols[0].metric("Invites Sent", f"{referral_invites_sent:,}")
-        conversion_cols[1].metric("Registered Referees", f"{referral_registered:,}")
-        conversion_cols[2].metric("Activated Referees", f"{referral_activated:,}")
-        conversion_cols[3].metric("Rewards Marked Disbursed", f"{referral_rewards_disbursed:,}")
-        st.caption(
-            f"Signup conversion: {referral_signup_conversion:.1f}% of relationship records; "
-            f"activation: {referral_activation_rate:.1f}% of registered referees. "
-            "These figures are synthetic QA metrics when the test fixture is loaded."
         )
 
         referral_status_summary.columns = [
@@ -4573,22 +4434,9 @@ elif section == "Referral & Virality":
             "- Event activity does not prove a successful conversion."
         )
 
-        if not filtered_referrals.empty:
-            st.write(
-                "- Referral relationship records are available for the selected period; "
-                "relationship-based conversion and activation metrics are calculated from these records."
-            )
-            st.write(
-                "- The loaded referral relationships are synthetic QA records, not verified production conversions."
-            )
-        else:
-            st.write(
-                "- No referral relationship records fall within the selected period; "
-                "relationship-based conversion rates cannot be calculated."
-            )
-            st.write(
-                "- Referral acquisition and event engagement must be interpreted separately from relationship conversions."
-            )
+        st.write(
+            "- Empty relationship data prevents conversion-rate calculation."
+        )
 
         st.write(
             "- Attribution requires a validated referral relationship."
@@ -4620,85 +4468,6 @@ elif section == "Data Quality & Audit":
     with quality_tab:
 
         st.subheader("Data Integrity Overview")
-
-        # SQL audit snapshot. These figures are presented as a recorded verification result
-        # and are not recalculated by dashboard filters.
-        st.markdown("### Verified PostgreSQL Integrity Snapshot")
-
-        if DATABASE_CONNECTED:
-            st.success(
-                "PostgreSQL is connected."
-            )
-        else:
-            st.warning(
-                "The dashboard is not currently connected to PostgreSQL. "
-                "The figures below are retained as a previously completed "
-                "SQL audit snapshot and may differ from the active CSV / "
-                "Excel fallback data."
-            )
-
-        snapshot_cols = st.columns(4)
-        snapshot_cols[0].metric("Validation Tests Passed", "144 / 144")
-        snapshot_cols[1].metric("Balanced Transactions", "1,340 / 1,340")
-        snapshot_cols[2].metric("Wallet Accounts Matched", "2,001 / 2,001")
-        snapshot_cols[3].metric("Daily Activity Exceptions", "423")
-
-        postgres_audit_snapshot = pd.DataFrame([
-            {"Audit Area": "Users", "Verified Rows / Result": "1,000"},
-            {"Audit Area": "Sessions", "Verified Rows / Result": "7,913"},
-            {"Audit Area": "Feature Events", "Verified Rows / Result": "35,704"},
-            {"Audit Area": "Daily Activity", "Verified Rows / Result": "6,667"},
-            {"Audit Area": "Wallet Accounts", "Verified Rows / Result": "2,001"},
-            {"Audit Area": "Wallet Ledger", "Verified Rows / Result": "2,680"},
-            {"Audit Area": "Withdrawals", "Verified Rows / Result": "180"},
-            {"Audit Area": "Referral Relationships", "Verified Rows / Result": "250 total; 150 complete; 100 early-stage records missing referrer IDs"},
-            {"Audit Area": "Task Activity", "Verified Rows / Result": "0 — unavailable"},
-            {"Audit Area": "Milestones", "Verified Rows / Result": "0 — unavailable"},
-            {"Audit Area": "Persisted Data Quality Audit Log", "Verified Rows / Result": "0 — no persisted entries"},
-            {"Audit Area": "Event Validation", "Verified Rows / Result": "144 passed, 0 failed"},
-            {"Audit Area": "Double-Entry Transactions", "Verified Rows / Result": "1,340 balanced, 0 unbalanced"},
-            {"Audit Area": "Wallet Balance Reconciliation", "Verified Rows / Result": "2,001 matched, 0 mismatched; total difference 0.00"},
-            {"Audit Area": "Double-Entry Transactions", "Verified Rows / Result": "1,340 balanced, 0 unbalanced"},
-            {"Audit Area": "Historical Ledger Balance-After Replay", "Verified Rows / Result": "1,830 matched; 850 snapshot exceptions across 21 accounts"},
-            {"Audit Area": "Withdrawal Settlement / Reversal", "Verified Rows / Result": "100/100 settlements and 10/10 reversals passed"},
-            {"Audit Area": "Referral Relationship Quality", "Verified Rows / Result": "0 self-referrals; 0 registered records missing referrer; 100 incomplete early-stage records"},
-        ])
-
-        st.dataframe(
-            postgres_audit_snapshot,
-            use_container_width=True,
-            hide_index=True
-        )
-
-        st.markdown("### Daily Activity Task-Count Exceptions")
-
-        exception_cols = st.columns(4)
-        exception_cols[0].metric("Affected Rows", "423")
-        exception_cols[1].metric("Affected Users", "315")
-        exception_cols[2].metric("Affected Dates", "121")
-        exception_cols[3].metric("Excess Completions", "519")
-
-        st.caption(
-            "Exception date range: 16 Apr 2026 to 15 Sep 2026. "
-            "The 423 rows have tasks_completed greater than tasks_started. "
-            "These are flagged for investigation and have not been silently corrected."
-        )
-
-        with st.expander("Audit limitations and interpretation"):
-            st.markdown(
-                """
-                - The referrals table contains 250 synthetic QA records: 150 complete relationships and 100 early-stage Link_Created / Invite_Sent records without referrer IDs. There are 0 self-referrals and 0 registered records missing referrers.
-                - Wallet closing-balance reconciliation passed for all 2,001 accounts with 0.00 total difference. The separate platform token pool closing balance was 712,417.59 in the recorded dataset units.
-                - All 1,340 double-entry transactions balanced. Historical balance_after replay matched 1,830 of 2,680 ledger entries; 850 snapshot exceptions affect 21 accounts. These are historical snapshot inconsistencies, not evidence of missing funds; the underlying generation issue remains unresolved.
-                - Withdrawal ledger checks passed for all 100 settled withdrawals and all 10 reversed withdrawals. The other 70 records are requested, processing, or rejected and have no settlement entry expected.
-                - Daily activity contains 423 documented task-count exceptions across 315 users and 121 dates, with 519 excess completions. They are retained and not silently corrected.
-                - PostgreSQL task_activity and milestones contain no records. The persisted data_quality_audit_log is empty; event validation results are stored separately.
-                - Wallet and withdrawal records and referral QA relationships are simulated test data, not real customer funds, bank payouts, or verified production conversions.
-                - This is a recorded SQL verification snapshot, not a live recalculation of the current dashboard filters.
-                """
-            )
-
-        st.markdown("---")
 
         datasets_for_audit = {
             "Users": filtered_users,
@@ -4738,50 +4507,49 @@ elif section == "Data Quality & Audit":
                 duplicate_rows = int(duplicate_check_df.duplicated().sum())
             else:
                 duplicate_rows = 0
-            # Check only the table's actual primary key. Foreign keys such as
-            # user_id in sessions/events legitimately repeat and are not duplicates.
-            primary_key_by_dataset = {
-                "Users": "user_id",
-                "Sessions": "session_id",
-                "Feature Events": "event_id",
-                "Daily Activity": "activity_id",
-                "Wallet Accounts": "account_id",
-                "Wallet Ledger": "entry_id",
-                "Withdrawals": "withdrawal_id",
-                "Referrals": "referral_id"
-            }
+            duplicate_ids = 0
 
-            primary_key = primary_key_by_dataset.get(dataset_name)
-            duplicate_ids = None
+            possible_id_columns = [
+                "id",
+                "user_id",
+                "session_id",
+                "event_id",
+                "activity_id",
+                "wallet_id",
+                "withdrawal_id",
+                "referral_id"
+            ]
 
-            if primary_key and primary_key in dataset.columns:
-                valid_ids = dataset[primary_key].dropna()
-                duplicate_ids = int(valid_ids.duplicated().sum())
-            elif row_count == 0:
-                duplicate_ids = 0
+            for column in possible_id_columns:
 
-            if row_count == 0:
-                audit_status = "EMPTY"
-            elif primary_key is None or primary_key not in dataset.columns:
-                audit_status = "NOT CONFIGURED"
-            elif (
-                missing_cells > 0
-                or duplicate_rows > 0
-                or (duplicate_ids is not None and duplicate_ids > 0)
-            ):
-                audit_status = "REVIEW"
-            else:
-                audit_status = "CHECKED"
+                if column in dataset.columns:
+
+                    valid_ids = dataset[column].dropna()
+
+                    if not valid_ids.empty:
+                        duplicate_ids = max(
+                            duplicate_ids,
+                            int(valid_ids.duplicated().sum())
+                        )
 
             audit_records.append({
                 "Dataset": dataset_name,
-                "Primary Key Checked": primary_key or "Not configured",
                 "Rows": row_count,
                 "Columns": len(dataset.columns),
                 "Missing Cells": missing_cells,
                 "Duplicate Rows": duplicate_rows,
                 "Duplicate IDs": duplicate_ids,
-                "Status": audit_status
+                "Status": (
+                    "EMPTY"
+                    if row_count == 0
+                    else (
+                        "REVIEW"
+                        if missing_cells > 0
+                        or duplicate_rows > 0
+                        or duplicate_ids > 0
+                        else "CHECKED"
+                    )
+                )
             })
 
         audit_df = pd.DataFrame(audit_records)
@@ -5154,17 +4922,6 @@ elif section == "Data Quality & Audit":
 
                 st.markdown("### Column Information")
 
-                # Count unique values safely, including nested JSON/list/dict cells.
-                def safe_unique_count(series):
-                    normalized_values = []
-                    for value in series:
-                        try:
-                            hash(value)
-                            normalized_values.append(value)
-                        except TypeError:
-                            normalized_values.append(repr(value))
-                    return int(pd.Series(normalized_values, dtype="object").nunique(dropna=True))
-
                 column_info = pd.DataFrame({
                     "Column": selected_explorer_df.columns,
                     "Data Type": [
@@ -5176,7 +4933,7 @@ elif section == "Data Quality & Audit":
                         for column in selected_explorer_df.columns
                     ],
                     "Unique Values": [
-                        safe_unique_count(selected_explorer_df[column])
+                        int(selected_explorer_df[column].nunique())
                         for column in selected_explorer_df.columns
                     ]
                 })
@@ -5242,23 +4999,9 @@ elif section == "Data Quality & Audit":
 
             else:
 
-                if explorer_source == "Dashboard Dataset":
-                    if selected_dataset_name == "Referrals":
-                        st.warning(
-                            "No referral relationship records are available for the current "
-                            "selected filters. The verified database audit snapshot contains "
-                            "250 synthetic QA records; 150 are complete relationships and "
-                            "100 are incomplete early-stage records."
-                        )
-                    else:
-                        st.info(
-                            f"No records are currently available in the selected dataset: "
-                            f"{selected_dataset_name}."
-                        )
-                else:
-                    st.info(
-                        "Upload a CSV or Excel file to explore its contents."
-                    )
+                st.info(
+                    "The selected dataset is empty or no file has been uploaded."
+                )
 
     # =========================================================================
     # TAB 3 — REPORTS & EXPORTS
@@ -5342,36 +5085,6 @@ elif section == "Data Quality & Audit":
 
         excel_buffer = io.BytesIO()
 
-        def make_excel_timezone_safe(dataframe):
-            """
-            Return an export-only copy with timezone-aware datetimes made
-            timezone-naive. Source DataFrames and PostgreSQL values stay intact.
-            """
-            safe_df = dataframe.copy()
-
-            for column in safe_df.columns:
-                series = safe_df[column]
-
-                # Native pandas timezone-aware datetime columns.
-                if isinstance(series.dtype, pd.DatetimeTZDtype):
-                    safe_df[column] = series.dt.tz_localize(None)
-                    continue
-
-                # Also handle timezone-aware Timestamp/datetime objects stored
-                # in object columns.
-                if series.dtype == "object":
-                    def remove_timezone(value):
-                        if isinstance(value, (pd.Timestamp,)):
-                            if value.tzinfo is not None:
-                                return value.tz_localize(None)
-                        elif hasattr(value, "tzinfo") and value.tzinfo is not None:
-                            return value.replace(tzinfo=None)
-                        return value
-
-                    safe_df[column] = series.map(remove_timezone)
-
-            return safe_df
-
         try:
 
             with pd.ExcelWriter(
@@ -5379,13 +5092,13 @@ elif section == "Data Quality & Audit":
                 engine="openpyxl"
             ) as writer:
 
-                make_excel_timezone_safe(report_summary).to_excel(
+                report_summary.to_excel(
                     writer,
                     sheet_name="Executive Summary",
                     index=False
                 )
 
-                make_excel_timezone_safe(audit_df).to_excel(
+                audit_df.to_excel(
                     writer,
                     sheet_name="Data Quality Audit",
                     index=False
@@ -5404,9 +5117,7 @@ elif section == "Data Quality & Audit":
 
                     if dataset is not None:
 
-                        make_excel_timezone_safe(
-                            dataset.head(100000)
-                        ).to_excel(
+                        dataset.head(100000).to_excel(
                             writer,
                             sheet_name=sheet_name[:31],
                             index=False
@@ -5534,8 +5245,8 @@ elif section == "Data Quality & Audit":
                 "Value": "Plotly"
             },
             {
-                "Configuration": "Integrity Notice",
-                "Value": "SIMULATED DATA — CREATED FOR ANALYTICAL TESTING"
+                "Configuration": "Dataset Mode",
+                "Value": "Analytical testing"
             }
         ])
 
@@ -5545,45 +5256,17 @@ elif section == "Data Quality & Audit":
             hide_index=True
         )
 
-        st.markdown("### Data Integrity Notice")
-
-        st.info(
-            """
-            This dashboard is designed for product analytics,
-            business intelligence, and analytical testing.
-
-            Data displayed in this dashboard must be interpreted
-            according to its actual source.
-
-            Simulated records must not be represented as verified
-            production user activity, real financial transactions,
-            or actual reward payouts.
-            """
+        st.caption(
+            "Dataset mode: analytical testing. This classification is available "
+            "in System Information without a repeated banner on every page."
         )
 
 
 # =============================================================================
 # GLOBAL DASHBOARD FOOTER
-# Keep this outside all section-specific conditional blocks.
 # =============================================================================
 
 st.markdown("---")
-
-footer_col1, footer_col2 = st.columns(2)
-
-with footer_col1:
-
-    st.caption(
-        "VELOOP Rewards | Product Analytics & Business Intelligence"
-    )
-
-with footer_col2:
-
-    st.caption(
-        "SIMULATED DATA — CREATED FOR ANALYTICAL TESTING"
-    )
-
 st.caption(
-    "Analytics are based on the datasets loaded into the dashboard. "
-    "Validate source data and business rules before making operational decisions."
+    f"VELOOP Rewards | Product Analytics & Business Intelligence | Data source: {DATA_SOURCE}"
 )
