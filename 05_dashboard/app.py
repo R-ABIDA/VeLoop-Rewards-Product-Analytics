@@ -1,6 +1,8 @@
 """"
 VELOOP REWARDS — PRODUCT ANALYTICS & BI DASHBOARD
 """
+
+SIMULATED DATA — CREATED FOR ANALYTICAL TESTING
 # ============================================================
 # 1. IMPORTS
 # ============================================================
@@ -4741,7 +4743,7 @@ elif section == "Data Quality & Audit":
                     task_data.duplicated(subset=["user_id", "activity_date"], keep=False).sum()
                 )
                 st.caption(
-                    f"User-date uniqueness: {task_data[["user_id", "activity_date"]].drop_duplicates().shape[0]:,} "
+                    f"User-date uniqueness: {task_data[['user_id', 'activity_date']].drop_duplicates().shape[0]:,} "
                     f"unique user-date combinations; {duplicate_user_dates:,} rows participate in duplicate combinations."
                 )
 
