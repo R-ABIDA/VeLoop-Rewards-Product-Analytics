@@ -4644,38 +4644,155 @@ elif section == "Data Quality & Audit":
             st.plotly_chart(style_fig(fig_quality), use_container_width=True)
 
         st.markdown("### Task Validation Checks")
-        task_validation_records = []
-        if not daily_df.empty:
+        if not daily_df.empty and {"tasks_started", "tasks_completed"}.issubset(daily_df.columns):
             task_data = daily_df.copy()
-            for column in ["tasks_started", "tasks_completed", "tasks_failed", "xp_earned"]:
-                if column in task_data.columns:
-                    numeric_values = pd.to_numeric(task_data[column], errors="coerce")
-                    negative_count = int((numeric_values < 0).sum())
-                    missing_count = int(numeric_values.isna().sum())
+            started = pd.to_numeric(task_data["tasks_started"], errors="coerce")
+            completed = pd.to_numeric(task_data["tasks_completed"], errors="coerce")
+
+            started_missing = started.isna()
+            completed_missing = completed.isna()
+            started_negative = started.lt(0).fillna(False)
+            completed_negative = completed.lt(0).fillna(False)
+            invalid_completion_mask = (completed > started).fillna(False)
+            completed_without_starts_mask = (
+                started.eq(0) & completed.gt(0)
+            ).fillna(False)
+
+            invalid_task_records = int(invalid_completion_mask.sum())
+            affected_task_users = (
+                int(task_data.loc[invalid_completion_mask, "user_id"].nunique())
+                if "user_id" in task_data.columns else None
+            )
+            total_excess_completions = int(
+                (completed.loc[invalid_completion_mask] - started.loc[invalid_completion_mask]).sum()
+            )
+            completed_without_starts = int(completed_without_starts_mask.sum())
+
+            task_validation_records = [
+                {
+                    "Validation": "Completed tasks <= Started tasks",
+                    "Records Checked": len(task_data),
+                    "Invalid Records": invalid_task_records,
+                    "Missing Values": int((started_missing | completed_missing).sum()),
+                    "Result": "PASS" if invalid_task_records == 0 else "REVIEW"
+                },
+                {
+                    "Validation": "tasks_started non-negative",
+                    "Records Checked": len(task_data),
+                    "Invalid Records": int(started_negative.sum()),
+                    "Missing Values": int(started_missing.sum()),
+                    "Result": "PASS" if not started_negative.any() and not started_missing.any() else "REVIEW"
+                },
+                {
+                    "Validation": "tasks_completed non-negative",
+                    "Records Checked": len(task_data),
+                    "Invalid Records": int(completed_negative.sum()),
+                    "Missing Values": int(completed_missing.sum()),
+                    "Result": "PASS" if not completed_negative.any() and not completed_missing.any() else "REVIEW"
+                }
+            ]
+
+            for optional_column in ["tasks_failed", "xp_earned"]:
+                if optional_column in task_data.columns:
+                    values = pd.to_numeric(task_data[optional_column], errors="coerce")
+                    negative_count = int(values.lt(0).fillna(False).sum())
+                    missing_count = int(values.isna().sum())
                     task_validation_records.append({
-                        "Validation": f"{column} non-negative",
+                        "Validation": f"{optional_column} non-negative",
                         "Records Checked": len(task_data),
                         "Invalid Records": negative_count,
                         "Missing Values": missing_count,
-                        "Result": "PASS" if negative_count == 0 else "REVIEW"
+                        "Result": "PASS" if negative_count == 0 and missing_count == 0 else "REVIEW"
                     })
 
-            if "tasks_started" in task_data.columns and "tasks_completed" in task_data.columns:
-                started = pd.to_numeric(task_data["tasks_started"], errors="coerce")
-                completed = pd.to_numeric(task_data["tasks_completed"], errors="coerce")
-                invalid_completion = int((completed > started).fillna(False).sum())
-                task_validation_records.append({
-                    "Validation": "Completed tasks <= Started tasks",
-                    "Records Checked": len(task_data),
-                    "Invalid Records": invalid_completion,
-                    "Missing Values": int(started.isna().sum() + completed.isna().sum()),
-                    "Result": "PASS" if invalid_completion == 0 else "REVIEW"
-                })
+            st.dataframe(
+                pd.DataFrame(task_validation_records),
+                use_container_width=True,
+                hide_index=True
+            )
 
-        if task_validation_records:
-            st.dataframe(pd.DataFrame(task_validation_records), use_container_width=True, hide_index=True)
+            task_metric_cols = st.columns(4)
+            task_metric_cols[0].metric("Invalid Task Records", f"{invalid_task_records:,}")
+            task_metric_cols[1].metric(
+                "Affected Users",
+                f"{affected_task_users:,}" if affected_task_users is not None else "Unavailable"
+            )
+            task_metric_cols[2].metric("Completed Without Starts", f"{completed_without_starts:,}")
+            task_metric_cols[3].metric("Excess Completions", f"{total_excess_completions:,}")
+
+            # Duplicate user-date validation is separate from task-count validity.
+            if {"user_id", "activity_date"}.issubset(task_data.columns):
+                duplicate_user_dates = int(
+                    task_data.duplicated(subset=["user_id", "activity_date"], keep=False).sum()
+                )
+                st.caption(
+                    f"User-date uniqueness: {task_data[["user_id", "activity_date"]].drop_duplicates().shape[0]:,} "
+                    f"unique user-date combinations; {duplicate_user_dates:,} rows participate in duplicate combinations."
+                )
+
+            if invalid_task_records > 0:
+                st.warning(
+                    f"{invalid_task_records:,} daily activity records have completed tasks greater than "
+                    f"started tasks, across {affected_task_users:,} users, with "
+                    f"{total_excess_completions:,} excess completions. "
+                    "These source records are preserved; investigate the business definition before correction."
+                )
+
+            with st.expander("View monthly task-count inconsistencies"):
+                if "activity_date" in task_data.columns:
+                    task_data["activity_date"] = pd.to_datetime(
+                        task_data["activity_date"], errors="coerce"
+                    )
+                    invalid_monthly = task_data.loc[invalid_completion_mask].copy()
+                    if not invalid_monthly.empty:
+                        invalid_monthly["Activity Month"] = (
+                            invalid_monthly["activity_date"].dt.to_period("M").astype(str)
+                        )
+                        invalid_monthly["Excess"] = (
+                            completed.loc[invalid_completion_mask].values
+                            - started.loc[invalid_completion_mask].values
+                        )
+                        monthly_task_audit = (
+                            invalid_monthly.groupby("Activity Month", dropna=False)
+                            .agg(
+                                Invalid_Records=("activity_date", "size"),
+                                Affected_Users=("user_id", "nunique") if "user_id" in invalid_monthly.columns else ("activity_date", "size"),
+                                Total_Excess=("Excess", "sum")
+                            )
+                            .reset_index()
+                        )
+                        st.dataframe(monthly_task_audit, use_container_width=True, hide_index=True)
+                    else:
+                        st.success("No monthly task-count inconsistencies were detected.")
+                else:
+                    st.info("Monthly breakdown is unavailable because activity_date is missing.")
+
+            with st.expander("View most affected users"):
+                if invalid_task_records > 0 and "user_id" in task_data.columns:
+                    invalid_user_data = task_data.loc[invalid_completion_mask].copy()
+                    invalid_user_data["Excess"] = (
+                        completed.loc[invalid_completion_mask].values
+                        - started.loc[invalid_completion_mask].values
+                    )
+                    user_group_agg = {
+                        "Invalid_Records": ("Excess", "size"),
+                        "Total_Excess": ("Excess", "sum")
+                    }
+                    if "activity_date" in invalid_user_data.columns:
+                        user_group_agg["First_Invalid_Date"] = ("activity_date", "min")
+                        user_group_agg["Last_Invalid_Date"] = ("activity_date", "max")
+                    top_invalid_users = (
+                        invalid_user_data.groupby("user_id")
+                        .agg(**user_group_agg)
+                        .reset_index()
+                        .sort_values(["Invalid_Records", "Total_Excess"], ascending=False)
+                        .head(20)
+                    )
+                    st.dataframe(top_invalid_users, use_container_width=True, hide_index=True)
+                else:
+                    st.info("No affected users to display.")
         else:
-            st.info("Task validation cannot be performed because daily activity data is unavailable.")
+            st.info("Task validation cannot be performed because daily activity task-count fields are unavailable.")
 
         st.markdown("### Session Duration Validation")
         if not sessions_df.empty and "session_duration_seconds" in sessions_df.columns:
