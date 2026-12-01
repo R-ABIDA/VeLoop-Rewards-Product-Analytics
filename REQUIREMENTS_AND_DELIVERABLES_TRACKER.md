@@ -319,6 +319,17 @@ Neon is the hosted database platform; PostgreSQL is the relational database engi
 | Medium | Deploy publicly after secrets are configured | Public URL, deployment logs, and health-check evidence | Pending |
 | Medium | Regenerate PDF/PPTX exports after final Markdown changes | Updated exports and source-to-export comparison | Pending |
 
+
+## 12. Dashboard runtime verification update — 1 December 2026
+
+A manual dashboard verification session was completed by the project owner. The owner confirmed that Neon PostgreSQL remained connected; all seven dashboard sections loaded; date-range filters updated dashboard values and could be reset; charts and hover tooltips worked; CSV/Excel exports downloaded and opened; and dashboard refresh completed without errors.
+
+Detailed test record: [Dashboard Runtime Verification — 1 December 2026](07_tests_and_validation/dashboard_runtime_verification_2026-12-01.md).
+
+This owner-confirmed manual test supersedes the dashboard-interaction items above for the PostgreSQL-connected runtime. It does **not** establish file-fallback mode, public deployment/health checks, or independent automated browser testing.
+
+The owner previously shared screenshots of all seven sections in the ChatGPT project conversation. The screenshot image files have not yet been committed to this repository. Add the actual images under `07_tests_and_validation/evidence/dashboard/` before treating the visual evidence package as complete.
+
 ## 10. Reporting rules
 
 All future project documents, dashboards, and presentations must follow these rules:
