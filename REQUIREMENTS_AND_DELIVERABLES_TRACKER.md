@@ -3,11 +3,9 @@
 **Project:** VELOOP Rewards — Product Analytics, Data Readiness & Data Management  
 **Repository:** `R-ABIDA/VeLoop-Rewards-Product-Analytics`  
 **Role:** Data Analysis Intern  
-**Integrity policy:** `SIMULATED DATA — CREATED FOR ANALYTICAL TESTING`  
 **Database platform:** Neon  
 **Database engine:** PostgreSQL  
 **Schema:** `veloop`  
-**Last status alignment:** 27 November 2026
 
 ---
 
