@@ -350,60 +350,74 @@ The final implementation classification is:
 
 ---
 
-## 11. Current Implementation & Verification Status
+## 11. Current Implementation & Verification Status — Updated 1 December 2026
 
-This deliverable is an analytical specification and consolidated technical report. Its contents must be interpreted separately from live runtime verification.
+This section incorporates the latest owner-confirmed manual dashboard verification and the previously recorded database audit. It distinguishes direct runtime confirmation from repository artifacts and simulated business data.
 
-### Dashboard
+### 11.1 Dashboard runtime verification
 
-The Streamlit source contains seven navigation sections:
+The project owner manually tested the deployed Streamlit dashboard and confirmed:
 
-- Overview
-- User Analytics
-- Earning & Rewards
-- Wallet & Withdrawal
-- Referral & Virality
-- Feature & Engagement
-- Data Quality & Audit
-
-**Public deployment URL:**
-
-[https://veloop-rewards-appuct-analytics-crpntwuvkwxjzq9besdn7x.streamlit.app/](https://veloop-rewards-appuct-analytics-crpntwuvkwxjzq9besdn7x.streamlit.app/)
-
-The deployment URL has been provided for public access and review. Successful loading, dashboard interaction, and runtime health should be verified independently.
-
-### Data
-
-Workbook-level simulated records are not interchangeable with PostgreSQL-loaded records. Simulated task, wallet, withdrawal, and referral data must not be represented as verified production transactions or outcomes.
-
-### Database
-
-The archived PostgreSQL execution evidence is marked:
-
-```text
-AUTH_REQUIRED__VERIFIED
-```
-
-Successful live database execution is therefore established by theevidence.
-
-### Automated tests
-
-The automated project test suite is reported as passing 40/40 tests in the review environment. This verify live PostgreSQL, production payment settlement, or public dashboard deployment.
-
-### Deployment
-
-| Deployment item | Status |
+| Check | Result |
 |---|---|
-| Public Streamlit URL | Provided |
-| Deployment URL included in final report | Yes |
-| Public runtime health check | Requires verification |
-| Seven-section interactive behaviour | Requires runtime verification |
-| Live PostgreSQL connectivity | verified |
-| Production integrations | verified |
+| Neon PostgreSQL connection indicator | PASS — displayed as Connected |
+| Data source indicator | PASS — displayed as PostgreSQL |
+| All seven dashboard sections | PASS — owner confirmed each section works |
+| Date-range filtering and reset | PASS |
+| Charts and hover tooltips | PASS |
+| Charts respond to date filtering | PASS |
+| CSV and Excel exports | PASS — downloaded files opened correctly |
+| Dashboard refresh/load | PASS — no errors reported |
 
-Local Streamlit execution or the presence of dashboard source code does not independently establish public runtime health. The supplied URL should be tested and supported with dated health-check evidence before deployment is classified as fully verified.
+Detailed record: [Dashboard Runtime Verification — 1 December 2026](../../07_tests_and_validation/dashboard_runtime_verification_2026-12-01.md).
 
+These are owner-confirmed manual test results, not an independent automated browser test. The actual UI screenshot files still need to be committed under `07_tests_and_validation/evidence/dashboard/`; earlier screenshots shared in the project conversation are not automatically present in GitHub.
+
+### 11.2 Database audit snapshot
+
+The read-only Neon PostgreSQL audit and subsequent project verification established the following database snapshot:
+
+| Table / check | Result |
+|---|---:|
+| users | 1,000 |
+| sessions | 7,913 |
+| feature_events | 35,704 |
+| daily_activity | 6,667 |
+| wallet_accounts | 2,001 |
+| wallet_ledger | 2,680 |
+| withdrawals | 180 |
+| referrals | 250 |
+| task_activity | 0 |
+| milestones | 0 |
+| data_quality_audit_log | 0 |
+| Event validation tests | 144 passed |
+| Unbalanced wallet ledger transactions | 0 |
+| Wallet account balance mismatches | 0 |
+| Daily activity task-count exceptions | 423 rows, 315 users, 519 excess completions |
+
+The dashboard connection and the audit results refer to the tested database environment/snapshot. They do not guarantee future uptime or imply production financial activity.
+
+### 11.3 Data and interpretation limitations
+
+- All underlying project datasets and transaction records are simulated test data.
+- The 423 daily activity task-count exceptions remain documented; they were not silently corrected.
+- PostgreSQL `task_activity` and `milestones` are empty; task and milestone KPIs requiring those tables must remain unavailable.
+- The 250-row referral relationship fixture is simulated; it is not evidence of real customer referrals or actual conversion.
+- Wallet ledger and withdrawal reconciliation checks passed for the audited snapshot, but simulated balances and withdrawals are not real funds or payouts.
+- `data_quality_audit_log` is empty; do not claim that audit findings were persisted there.
+
+### 11.4 Automated tests and deployment
+
+The repository's previously recorded automated test result is 40 passed, 0 failed, and 0 errors in the review environment. This is separate from the owner's manual dashboard testing.
+
+**Public dashboard URL:** [VELOOP Rewards Product Analytics Dashboard](https://veloop-rewards-appuct-analytics-crpntwuvkwxjzq9besdn7x.streamlit.app/)
+
+The owner-confirmed interactive checks establish that the dashboard worked during the manual verification session. They do not establish continuous availability, a formal uptime SLA, or production integrations.
+
+### 11.5 Final implementation classification
+
+**A simulated-data product analytics and data-readiness project with 21 deliverable artifacts, a manually verified seven-section Streamlit dashboard connected to Neon PostgreSQL during the test session, database reconciliation evidence, and review-environment automated test results.**
+
+Production payment settlement, real customer referral conversion, and ongoing deployment health are not claimed.
 
 **Final integrity statement:** `SIMULATED DATA — CREATED FOR ANALYTICAL TESTING`
-
-The project must not be represented as a fully verified production analytics platform until the outstanding database, runtime, and deployment checks are supported by dated evidence.
